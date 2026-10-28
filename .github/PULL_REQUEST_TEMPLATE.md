@@ -1,8 +1,9 @@
 ## What does this change?
 
-<!-- A short description of the change and why it's needed. -->
+<!-- A short description of the change and why it's needed. Keep the line below: it links the
+issue (claim it with /assign first), and the issue closes when this is merged. -->
 
-Closes #
+Fixes #
 
 ## How was it tested?
 
@@ -26,4 +27,4 @@ Tools and what they did: <!-- for example: "Copilot suggested the parser changes
 - [ ] `uv run pytest` passes, and new behaviour has tests
 - [ ] Frontend changes: `npm run lint && npm run typecheck && npm run build` pass in `frontend/`
 - [ ] Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/)
-- [ ] User-facing change is noted in `CHANGELOG.md` under `## [Unreleased]`
+- [ ] User-facing change has an entry in `changelog.d/` (see `changelog.d/README.md`)

@@ -22,11 +22,37 @@ By participating you agree to follow the [Code of Conduct](https://github.com/gl
   [roadmap issue](https://github.com/glowfin-dev/Glowfin/issues/35) lists the open work by size,
   and issues labelled
   [`good first issue`](https://github.com/glowfin-dev/Glowfin/labels/good%20first%20issue) are
-  good entry points.
+  good entry points. Claim one before you start (see below).
 - **Using AI tools?** They're welcome. Read the [AI policy](https://github.com/glowfin-dev/Glowfin/blob/main/AI_POLICY.md): say in your pull
   request which tools you used and what they did, and read and understand every line you submit.
   Pull requests made with AI tools are labelled `ai-assisted` automatically.
 - **Security problems** must not be reported in public issues; see [SECURITY.md](/docs/project/security/).
+
+## Working on an issue
+
+Pilotfish, the project's bot, keeps track of who works on what. It answers commands written on a
+line of their own in an issue or pull request comment.
+
+1. **Claim the issue** by commenting `/assign`. Pilotfish assigns it to you if nobody holds it.
+   You can hold two open issues at a time. Issues labelled `good first issue` are kept for people
+   whose first contribution to Glowfin it is, one at a time. Issues labelled `needs-decision`
+   can't be claimed until the approach is agreed.
+2. **Keep it moving.** If there's no update from you for 7 days, Pilotfish asks how it's going;
+   with no answer 3 days later, the issue goes back to the pool. A comment from you, or an open
+   pull request of yours that links the issue, counts as an update. Ask questions on the issue at
+   any time. If you can't continue, comment `/unassign`.
+3. **Open a pull request** whose description says `Fixes #<issue>`.
+
+Comment `/help` for every command. The main ones:
+
+| Command | Who | What it does |
+|---|---|---|
+| `/assign`, `/unassign` | anyone | Take an issue, or give it back |
+| `/retest` | the pull request's author | Run its failed checks again |
+| `/update` | the pull request's author | Bring its branch up to date with `main` |
+| `/close`, `/reopen` | the author | Close or reopen your issue or pull request |
+| `/glowfin where` | anyone | Where an issue lives in the code, from Glowfin itself |
+| `/label`, `/duplicate #12`, `/backport 0.2`, `/release` | maintainers | Triage and releases |
 
 ## Development setup
 
@@ -109,15 +135,43 @@ test(retrieval): add hybrid RRF fusion unit tests
 chore(scaffold): initialise monorepo structure and dependencies
 ```
 
-`commitlint` enforces this on every commit via the `commit-msg` hook.
+`commitlint` enforces this on every commit via the `commit-msg` hook. The pull request's title
+follows the same format, since it becomes the commit message on `main` when the pull request is
+squash-merged; `!` after the type or scope (`feat(cli)!: ...`) marks a breaking change.
+
+## Changelog entries
+
+A change users will notice gets a changelog entry: one small file in `changelog.d/`, named
+`<issue>.<type>.md` (for example `changelog.d/123.fixed.md`), holding a sentence or two written
+for users. The types are `breaking`, `added`, `changed`, `deprecated`, `removed`, `fixed` and
+`security`; use `+<name>` instead of the number when there's no issue. `feat`, `fix` and `perf`
+pull requests, and breaking ones, need an entry, and the pull request check says so if it's
+missing. [`changelog.d/README.md`](https://github.com/glowfin-dev/Glowfin/blob/main/changelog.d/README.md) has the details.
+
+Entries in separate files never conflict with each other, and they're assembled into
+`CHANGELOG.md` only when a release is prepared. Don't edit `CHANGELOG.md` directly.
+
+## The pull request check
+
+The **Pilotfish / pull request** check runs on every pull request and explains in one comment
+(updated as you push) anything that needs fixing:
+
+- the title follows the commit convention;
+- the description links the issue it fixes (`Fixes #12`), and that issue isn't assigned to
+  someone else (maintainers can skip the link with the `no-issue` label);
+- a changelog entry is there when one is needed (or the `skip-changelog` label);
+- the "AI use" section is filled in (see the [AI policy](https://github.com/glowfin-dev/Glowfin/blob/main/AI_POLICY.md)).
+
+It also labels the pull request by area and size. Pull requests are merged once this check and
+CI pass and a maintainer has reviewed the change.
 
 ## Pull request checklist
 
-- [ ] Branch is up to date with `main`.
+- [ ] The issue is assigned to you, and the description says `Fixes #<issue>`.
 - [ ] All quality gates pass locally.
 - [ ] New behaviour has tests.
-- [ ] Commit messages follow the convention.
-- [ ] `CHANGELOG.md` updated under `## [Unreleased]` if user-facing.
+- [ ] The title and commit messages follow the convention.
+- [ ] A changelog entry in `changelog.d/` if the change is user-facing.
 - [ ] The "AI use" section of the pull request template is filled in.
 
 ## Where things live
@@ -143,10 +197,17 @@ pieces fit together.
 
 ## Releasing (maintainers)
 
-1. Move the `## [Unreleased]` notes in `CHANGELOG.md` under a new version heading.
-2. Bump `version` in `pyproject.toml` and commit: `chore(release): bump version to X.Y.Z`.
-3. Tag and push: `git tag vX.Y.Z && git push origin main vX.Y.Z`.
+Pilotfish keeps a pull request named `chore(release): X.Y.Z` open whenever changelog entries are
+waiting, and rebuilds it each time something lands on `main`: the next version (from the entries'
+types), the version in every file that holds it, and the entries moved into `CHANGELOG.md`.
+Merging it tags `vX.Y.Z`; the `Release` workflow then publishes to PyPI with Trusted Publishing
+and makes the GitHub release, and Pilotfish comments "Released in" on every issue and pull
+request it lists.
 
-The `Release` workflow builds the frontend into the wheel, publishes to PyPI via Trusted
-Publishing and creates the GitHub release. It refuses to run if the tag and `pyproject.toml`
-version disagree.
+- `/release 0.3.0` on that pull request picks another version; `/release refresh` rebuilds it.
+- `/backport 0.2` on a merged pull request copies it to the `release/0.2` branch (made from the
+  latest 0.2 tag the first time) and opens a pull request there; merging that prepares a 0.2.x
+  release the same way.
+
+[Releases and versions](https://glowfin-dev.github.io/Glowfin/docs/project/releasing/) explains
+the versioning policy in full.

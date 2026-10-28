@@ -54,5 +54,7 @@ For web app changes, also run `npm run lint && npm run typecheck && npm run buil
   example `fix(drift): skip translated docs`. `commitlint` checks them.
 - Docs and messages use British spelling and plain words.
 - New behaviour needs tests in `tests/unit/`.
-- Note user-facing changes in `CHANGELOG.md` under `## [Unreleased]`.
+- Note user-facing changes as a changelog entry in `changelog.d/` (see its README), not in
+  `CHANGELOG.md`. Pull requests say which issue they fix with `Fixes #<issue>`, and the person
+  should have claimed that issue with `/assign` first.
 - Never commit `.env`, API keys or indexes.
