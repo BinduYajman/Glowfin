@@ -107,4 +107,10 @@ class GitHub:
                 except (ValueError, AttributeError):
                     message = text
                 raise GitHubError(exc.code, message[:500]) from None
+            except (urllib.error.URLError, TimeoutError, ConnectionError):
+                # A dropped connection: try reads again, but never a write, which may have
+                # reached GitHub already (a comment would be posted twice).
+                if method != "GET" or attempt == 2:
+                    raise
+                time.sleep(2 * (attempt + 1))
         raise AssertionError("unreachable")

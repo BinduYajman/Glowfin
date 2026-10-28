@@ -156,26 +156,64 @@ def close_needs_info(ctx: Context) -> list[str]:
     return done
 
 
+def _ago(days: int) -> str:
+    return "today" if days == 0 else "1 day ago" if days == 1 else f"{days} days ago"
+
+
+def last_word(ctx: Context, item: dict[str, Any]) -> tuple[str, datetime | None, str]:
+    """Who acted last on an issue or pull request (bots aside), when, and how: opened it,
+    commented, or for a pull request also reviewed it or pushed to it."""
+    number = int(item["number"])
+    author = str((item.get("user") or {}).get("login", ""))
+    events: list[tuple[datetime, str, str]] = []
+
+    def add(when: Any, who: str, how: str) -> None:
+        moment = parse_time(when)
+        if moment is not None and who:
+            events.append((moment, who, how))
+
+    add(item.get("created_at"), author, "opened it")
+    for comment in ctx.comments(number):
+        if not is_bot(comment.get("user")):
+            add(comment.get("created_at"), str(comment["user"]["login"]), "commented")
+    if "pull_request" in item:
+        base = f"{ctx.gh.base}/pulls/{number}"
+        for review in ctx.gh.paginate(f"{base}/reviews"):
+            if not is_bot(review.get("user")):
+                add(review.get("submitted_at"), str(review["user"]["login"]), "reviewed")
+        for comment in ctx.gh.paginate(f"{base}/comments"):
+            if not is_bot(comment.get("user")):
+                add(comment.get("created_at"), str(comment["user"]["login"]), "commented")
+        commits = list(ctx.gh.paginate(f"{base}/commits"))
+        if commits:
+            pushed = ((commits[-1].get("commit") or {}).get("committer") or {}).get("date")
+            who = str((commits[-1].get("author") or {}).get("login") or author)
+            add(pushed, who, "pushed")
+    if not events:
+        return author, None, ""
+    when, who, how = max(events, key=lambda event: event[0])
+    return who, when, how
+
+
 def _waiting(ctx: Context, dashboard: int | None) -> list[str]:
-    """Open issues and pull requests whose last word is from someone other than a maintainer."""
+    """Open issues and pull requests where someone other than a maintainer acted last."""
     limit = timedelta(days=ctx.config.dashboard.waiting_after_days)
     rows = []
     for item in ctx.gh.paginate(f"{ctx.gh.base}/issues", state="open", sort="updated"):
         number = int(item["number"])
         if number == dashboard or is_bot(item.get("user")):
             continue
-        comments = [c for c in ctx.comments(number) if not is_bot(c.get("user"))]
-        last = comments[-1] if comments else item
-        who = str((last.get("user") or {}).get("login", ""))
-        when = parse_time(last.get("created_at"))
+        who, when, how = last_word(ctx, item)
         if when is None or ctx.is_maintainer(who) or ctx.now - when < limit:
             continue
         kind = "PR" if "pull_request" in item else "Issue"
-        days = (ctx.now - when).days
-        rows.append(f"| {kind} #{number} | {item.get('title')} | {quiet(who)}, {days} days ago |")
+        rows.append(
+            f"| {kind} #{number} | {item.get('title')} | {quiet(who)} {how}, "
+            f"{_ago((ctx.now - when).days)} |"
+        )
     if not rows:
         return ["Nothing is waiting on a maintainer."]
-    return ["| | Title | Last word |", "|---|---|---|", *rows]
+    return ["| | Title | Last activity |", "|---|---|---|", *rows]
 
 
 def dashboard_text(ctx: Context, dashboard: int | None) -> str:

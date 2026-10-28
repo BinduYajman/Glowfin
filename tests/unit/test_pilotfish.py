@@ -781,8 +781,28 @@ def test_the_dashboard_lists_what_waits_on_maintainers(tmp_path: Path) -> None:
     gh.on("POST", f"{BASE}/issues", {"number": 60})
     assert daily.update_dashboard(make_ctx(gh, root=tmp_path)) == "Opened the dashboard, #60."
     body = gh.sent("POST", f"{BASE}/issues")[0]["body"]
-    assert "| Issue #7 | Asked by a user | `reporter`, 5 days ago |" in body
+    assert "| Issue #7 | Asked by a user | `reporter` opened it, 5 days ago |" in body
     assert "#8" not in body and "current version is 0.2.1" in body
+
+
+def test_a_push_after_a_maintainer_comment_waits_on_a_maintainer() -> None:
+    gh = FakeGitHub()
+    roles(gh, maint="admin")
+    pr = issue(40, title="Haskell", pull_request={}, created_at=stamp(6), user={"login": "ana"})
+    gh.on("GET", f"{BASE}/issues/40/comments", [
+        {"user": {"login": "maint"}, "created_at": stamp(4), "body": "Please add tests"}
+    ])  # fmt: skip
+    gh.on("GET", f"{BASE}/pulls/40/reviews", [
+        {"user": {"login": "copilot[bot]", "type": "Bot"}, "submitted_at": stamp(1)}
+    ])  # fmt: skip
+    gh.on("GET", f"{BASE}/pulls/40/commits", [
+        {"author": {"login": "ana"}, "commit": {"committer": {"date": stamp(3)}}}
+    ])  # fmt: skip
+    assert daily.last_word(make_ctx(gh), pr)[::2] == ("ana", "pushed")
+    gh.on("GET", f"{BASE}/issues", [pr])
+    assert "| PR #40 | Haskell | `ana` pushed, 3 days ago |" in "\n".join(
+        daily._waiting(make_ctx(gh), None)
+    )
 
 
 def test_missing_rule_labels_are_created() -> None:
@@ -791,3 +811,37 @@ def test_missing_rule_labels_are_created() -> None:
     daily.ensure_labels(make_ctx(gh))
     made = [body["name"] for body in gh.sent("POST", f"{BASE}/labels")]
     assert made == ["no-issue", "skip-changelog", "needs-decision"]
+
+
+def test_dropped_connections_retry_reads_but_never_writes(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+    import urllib.error
+    import urllib.request
+
+    from pilotfish import github
+
+    calls: list[str] = []
+
+    class Response(io.BytesIO):
+        headers: dict[str, str] = {}
+
+        def __enter__(self) -> Response:
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            pass
+
+    def urlopen(request: urllib.request.Request, timeout: float) -> Response:
+        calls.append(request.get_method())
+        if len(calls) == 1:
+            raise urllib.error.URLError("EOF occurred in violation of protocol")
+        return Response(b'{"ok": true}')
+
+    monkeypatch.setattr(github.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(github.time, "sleep", lambda seconds: None)
+    client = github.GitHub("o/r", "token")
+    assert client.get("/repos/o/r") == {"ok": True} and calls == ["GET", "GET"]
+    calls.clear()
+    with pytest.raises(urllib.error.URLError):
+        client.post("/repos/o/r/issues/1/comments", {"body": "hi"})
+    assert calls == ["POST"]
