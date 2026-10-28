@@ -20,6 +20,7 @@ class GitHubError(RuntimeError):
     def __init__(self, status: int, message: str) -> None:
         super().__init__(f"GitHub returned {status}: {message}")
         self.status = status
+        self.message = message
 
 
 class GitHub:
@@ -59,13 +60,16 @@ class GitHub:
     def delete(self, path: str, body: Any = None) -> Any:
         return self.request("DELETE", path, body)
 
-    def paginate(self, path: str, limit: int = 3000, **params: Any) -> list[Any]:
-        """Every item of a listing, following the ``Link`` header, up to ``limit`` items."""
+    def paginate(
+        self, path: str, limit: int = 3000, key: str = "items", **params: Any
+    ) -> list[Any]:
+        """Every item of a listing, following the ``Link`` header, up to ``limit`` items. A
+        listing wrapped in an object (search results, check runs) is read from ``key``."""
         url: str | None = self._url(path, {"per_page": 100, **params})
         items: list[Any] = []
         while url and len(items) < limit:
             data, headers = self._send("GET", url, None)
-            page = data.get("items", []) if isinstance(data, dict) else data
+            page = data.get(key, []) if isinstance(data, dict) else data
             items.extend(page or [])
             match = _NEXT_RE.search(headers.get("Link", ""))
             url = match.group(1) if match else None

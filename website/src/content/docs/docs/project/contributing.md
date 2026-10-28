@@ -50,8 +50,10 @@ Comment `/help` for every command. The main ones:
 | `/assign`, `/unassign` | anyone | Take an issue, or give it back |
 | `/retest` | the pull request's author | Run its failed checks again |
 | `/update` | the pull request's author | Bring its branch up to date with `main` |
+| `/hold`, `/unhold` | the pull request's author | Stop Pilotfish merging it, or let it go ahead |
 | `/close`, `/reopen` | the author | Close or reopen your issue or pull request |
 | `/glowfin where` | anyone | Where an issue lives in the code, from Glowfin itself |
+| `/lgtm`, `/approve`, `/merge` | reviewers, maintainers | Review and merge (see below) |
 | `/label`, `/duplicate #12`, `/backport 0.2`, `/release` | maintainers | Triage and releases |
 
 ## Development setup
@@ -162,8 +164,21 @@ The **Pilotfish / pull request** check runs on every pull request and explains i
 - a changelog entry is there when one is needed (or the `skip-changelog` label);
 - the "AI use" section is filled in (see the [AI policy](https://github.com/glowfin-dev/Glowfin/blob/main/AI_POLICY.md)).
 
-It also labels the pull request by area and size. Pull requests are merged once this check and
-CI pass and a maintainer has reviewed the change.
+It also labels the pull request by area and size.
+
+## Review and merging
+
+Pilotfish squash-merges a pull request once it has:
+
+1. **`/lgtm`** ("looks good to me") from someone other than its author: a maintainer or one of
+   the project's reviewers read the code and found it right. Pushing new commits clears it,
+   since the new code hasn't been reviewed;
+2. **`/approve`** from a maintainer: the project wants the change;
+3. no **`/hold`**, and every check passing.
+
+One of each is enough. A maintainer reviewing someone else's pull request can comment `/merge`,
+which gives both at once. The **Pilotfish / review** status on the pull request shows what's
+still missing.
 
 ## Pull request checklist
 

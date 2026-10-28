@@ -21,7 +21,7 @@ on:
   push:
     branches: [main, "release/**"]
   workflow_run:
-    workflows: [Release]
+    workflows: [Release, CI] # announce releases; merge reviewed pull requests once CI passes
     types: [completed]
   schedule:
     - cron: "23 3 * * *" # daily housekeeping, 08:53 in India
@@ -39,6 +39,7 @@ permissions:
   pull-requests: write
   actions: write # rerun failed jobs, start the release workflow
   checks: read
+  statuses: write # the "Pilotfish / review" status
 
 env:
   HAS_APP: ${{ secrets.PILOTFISH_CLIENT_ID != '' }}
@@ -46,12 +47,11 @@ env:
 jobs:
   pull-request:
     name: pull request
-    # Labels Pilotfish sets itself (area, size, ai-assisted) don't rerun the check.
+    # It runs on label changes too: GitHub counts a check's newest run, so a run skipped there
+    # would replace a failed one and let the pull request through.
     if: >-
       github.event_name == 'pull_request_target' && github.event.action != 'closed'
       && github.event.pull_request.user.type != 'Bot'
-      && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
-        || contains(fromJSON('["skip-changelog", "no-issue"]'), github.event.label.name))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     concurrency:

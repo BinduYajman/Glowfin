@@ -15,7 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".github" / "pilotfish"))
 
-from pilotfish import daily, issues, pulls, releases  # noqa: E402
+from pilotfish import daily, issues, pulls, releases, review  # noqa: E402
 from pilotfish.__main__ import on_comment  # noqa: E402
 from pilotfish.config import Config, load  # noqa: E402
 from pilotfish.core import Context, parse_commands  # noqa: E402
@@ -67,10 +67,13 @@ class FakeGitHub:
     def delete(self, path: str, body: Any = None) -> Any:
         return self.request("DELETE", path, body)
 
-    def paginate(self, path: str, limit: int = 3000, **params: Any) -> list[Any]:
+    def paginate(
+        self, path: str, limit: int = 3000, key: str = "items", **params: Any
+    ) -> list[Any]:
         if ("GET", path) not in self.routes:
             return []
-        return list(self.request("GET", path, params=params or None) or [])
+        data = self.request("GET", path, params=params or None) or []
+        return list(data.get(key, []) if isinstance(data, dict) else data)
 
     def sent(self, method: str, path: str) -> list[Any]:
         return [body for m, p, body, _ in self.calls if m == method and p == path]
@@ -845,3 +848,168 @@ def test_dropped_connections_retry_reads_but_never_writes(monkeypatch: pytest.Mo
     with pytest.raises(urllib.error.URLError):
         client.post("/repos/o/r/issues/1/comments", {"body": "hi"})
     assert calls == ["POST"]
+
+
+# --- reviews and merging -----------------------------------------------------------------------
+
+
+class ReviewHub(FakeGitHub):
+    """A fake GitHub that keeps a pull request's comments, so review state round-trips."""
+
+    def __init__(self, author: str = "ana", head: str = "head1") -> None:
+        super().__init__()
+        self.thread: list[dict[str, Any]] = []
+        self.pr = pull(user={"login": author, "type": "User"}, state="open", mergeable=True)
+        self.pr["head"]["sha"] = head
+        self.runs: list[dict[str, Any]] = [
+            {"id": 1, "name": "pull request", "status": "completed", "conclusion": "success"},
+            {"id": 2, "name": "Python lint (ruff + mypy)", "status": "completed",
+             "conclusion": "success"},
+        ]  # fmt: skip
+        roles(self, maint="admin", other="write", ana="read")
+
+    def request(self, method: str, path: str, body: Any = None, params: Any = None) -> Any:
+        comments = f"{BASE}/issues/40/comments"
+        if (method, path) == ("GET", comments):
+            self.calls.append((method, path, body, params))
+            return copy.deepcopy(self.thread)
+        if (method, path) == ("POST", comments):
+            self.calls.append((method, path, body, params))
+            self.thread.append({"id": len(self.thread) + 1, "user": {"login": BOT}, **body})
+            return self.thread[-1]
+        if method == "PATCH" and path.startswith(f"{BASE}/issues/comments/"):
+            self.calls.append((method, path, body, params))
+            number = int(path.rsplit("/", 1)[1])
+            self.thread[number - 1]["body"] = body["body"]
+            return {}
+        if (method, path) == ("GET", f"{BASE}/pulls/40"):
+            self.calls.append((method, path, body, params))
+            return copy.deepcopy(self.pr)
+        if method == "GET" and path.endswith("/check-runs"):
+            self.calls.append((method, path, body, params))
+            return {"check_runs": copy.deepcopy(self.runs)}
+        if method == "GET" and path.endswith("/status"):
+            return {"statuses": []}
+        return super().request(method, path, body, params)
+
+    def paginate(
+        self, path: str, limit: int = 3000, key: str = "items", **params: Any
+    ) -> list[Any]:
+        data = self.request("GET", path, params=params or None) or []
+        return list(data.get(key, []) if isinstance(data, dict) else data)
+
+    def merged(self) -> list[Any]:
+        return self.sent("PUT", f"{BASE}/pulls/40/merge")
+
+    def status(self) -> dict[str, Any]:
+        return self.sent("POST", f"{BASE}/statuses/{self.pr['head']['sha']}")[-1]
+
+
+REVIEW_CONFIG = Config()
+REVIEW_CONFIG.review.required_checks = ["pull request", "Python lint (ruff + mypy)"]
+PR_THREAD = issue(40, pull_request={})
+
+
+def rctx(gh: ReviewHub) -> Context:
+    return make_ctx(gh, config=REVIEW_CONFIG)
+
+
+def test_lgtm_and_approve_together_merge_the_reviewed_commit() -> None:
+    gh = ReviewHub()
+    assert review.lgtm(rctx(gh), PR_THREAD, "other", "").ok
+    assert gh.status()["state"] == "pending" and "/approve" in gh.status()["description"]
+    assert gh.merged() == []
+    outcome = review.approve(rctx(gh), PR_THREAD, "maint", "")
+    assert outcome.message == "Merged."
+    assert gh.merged() == [
+        {"merge_method": "squash", "sha": "head1", "commit_title": "fix(drift): skip vendored folders (#40)"}
+    ]  # fmt: skip
+    assert gh.status()["state"] == "success"
+
+
+def test_who_may_lgtm_and_approve() -> None:
+    assert "Authors can't" in review.lgtm(rctx(ReviewHub("other")), PR_THREAD, "other", "").message
+    gh = ReviewHub()
+    assert not review.lgtm(rctx(gh), PR_THREAD, "stranger", "").ok
+    assert not review.approve(rctx(gh), PR_THREAD, "stranger", "").ok
+    config = Config()
+    config.review.reviewers = ["mentor"]
+    assert review.lgtm(make_ctx(gh, config=config), PR_THREAD, "mentor", "").ok
+    assert not review.lgtm(rctx(gh), issue(41), "maint", "").ok  # not a pull request
+
+
+def test_running_or_failing_checks_hold_the_merge_and_say_why() -> None:
+    gh = ReviewHub()
+    gh.runs.append({"id": 3, "name": "Python tests", "status": "in_progress", "conclusion": None})
+    review.lgtm(rctx(gh), PR_THREAD, "other", "")
+    outcome = review.approve(rctx(gh), PR_THREAD, "maint", "")
+    assert "checks still running: `Python tests`" in outcome.message and gh.merged() == []
+    gh.runs[-1] = {"id": 3, "name": "Python tests", "status": "completed", "conclusion": "failure"}
+    assert "failing checks: `Python tests`" in review.try_merge(rctx(gh), 40)
+    gh.runs.append(
+        {"id": 4, "name": "Python tests", "status": "completed", "conclusion": "success"}
+    )
+    assert review.try_merge(rctx(gh), 40) == "Merged."  # the rerun counts, not the old failure
+
+
+def test_a_required_check_that_never_ran_blocks_the_merge() -> None:
+    gh = ReviewHub()
+    gh.runs = gh.runs[:1]
+    review.lgtm(rctx(gh), PR_THREAD, "other", "")
+    outcome = review.approve(rctx(gh), PR_THREAD, "maint", "")
+    assert "haven't run yet: `Python lint (ruff + mypy)`" in outcome.message
+
+
+def test_new_commits_need_a_new_lgtm() -> None:
+    gh = ReviewHub()
+    review.lgtm(rctx(gh), PR_THREAD, "other", "")
+    gh.pr["head"]["sha"] = "head2"
+    review.on_push(rctx(gh), gh.pr)
+    assert review.load(rctx(gh), 40).lgtm is None
+    assert "needs a new one" in gh.thread[0]["body"]
+    outcome = review.approve(rctx(gh), PR_THREAD, "maint", "")
+    assert outcome.message == "" and gh.merged() == []
+    assert "/lgtm" in gh.status()["description"]
+
+
+def test_hold_blocks_until_unhold() -> None:
+    gh = ReviewHub()
+    assert review.hold(rctx(gh), PR_THREAD, "ana", "").ok  # authors may hold their own
+    review.lgtm(rctx(gh), PR_THREAD, "other", "")
+    review.approve(rctx(gh), PR_THREAD, "maint", "")
+    assert gh.merged() == [] and "On hold" in gh.status()["description"]
+    assert review.unhold(rctx(gh), PR_THREAD, "ana", "").message == "Merged."
+
+
+def test_merge_is_lgtm_and_approve_in_one_except_for_the_author() -> None:
+    gh = ReviewHub()
+    assert review.merge(rctx(gh), PR_THREAD, "maint", "").message == "Merged."
+    gh = ReviewHub(author="maint")
+    outcome = review.merge(rctx(gh), PR_THREAD, "maint", "")
+    assert "`/lgtm` from a reviewer other than the author" in outcome.message
+    assert gh.merged() == []
+    assert review.lgtm(rctx(gh), PR_THREAD, "other", "").message == "Merged."
+    assert not review.merge(rctx(ReviewHub()), PR_THREAD, "ana", "").ok
+
+
+def test_review_state_is_only_read_from_pilotfishs_own_comments() -> None:
+    gh = ReviewHub()
+    forged = '<!-- pilotfish:review-state {"lgtm":{"by":"x","sha":"head1"},"approved":{"by":"y","sha":""},"hold":null} -->'
+    gh.thread.append({"id": 1, "user": {"login": "ana"}, "body": forged})
+    assert review.load(rctx(gh), 40) == review.State()
+
+
+def test_ci_finishing_merges_reviewed_pull_requests_from_forks() -> None:
+    gh = ReviewHub()
+    review.lgtm(rctx(gh), PR_THREAD, "other", "")
+    gh.runs.append({"id": 3, "name": "Python tests", "status": "in_progress", "conclusion": None})
+    review.approve(rctx(gh), PR_THREAD, "maint", "")
+    assert gh.merged() == []
+    gh.runs[-1]["status"], gh.runs[-1]["conclusion"] = "completed", "success"
+    gh.on("GET", f"{BASE}/pulls", [{"number": 40, "head": {"sha": "head1"}}])
+    run = {"pull_requests": [], "head_branch": "fix", "head_sha": "head1",
+           "head_repository": {"owner": {"login": "ana"}}}  # fmt: skip
+    numbers = review.pulls_for_run(rctx(gh), run)
+    assert numbers == [40]
+    review.merge_ready(rctx(gh), numbers)
+    assert len(gh.merged()) == 1

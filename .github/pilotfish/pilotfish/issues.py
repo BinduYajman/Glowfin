@@ -239,6 +239,14 @@ _HELP = [
     ("/duplicate #12", "maintainers", "Close as a duplicate of #12"),
     ("/retest", "author", "Run the failed checks of a pull request again"),
     ("/update", "author", "Bring a pull request's branch up to date with its base"),
+    (
+        "/lgtm, /lgtm cancel",
+        "reviewers",
+        "The code looks right (not the author; new commits clear it)",
+    ),
+    ("/approve, /approve cancel", "maintainers", "The change is wanted"),
+    ("/hold, /unhold", "author", "Stop or allow merging"),
+    ("/merge", "maintainers", "/lgtm and /approve in one; merges once checks pass"),
     ("/backport 0.2", "maintainers", "Copy a merged fix to the 0.2 release branch"),
     ("/release, /release 0.3.0, /release refresh", "maintainers", "Prepare the release PR"),
     ("/glowfin where, ask, check", "everyone", "Glowfin's answers from the code"),
@@ -248,7 +256,12 @@ _HELP = [
 
 def help_text(ctx: Context, actor: str) -> str:
     maintainer = ctx.can_triage(actor)
-    who = {"everyone": "anyone", "author": "author, maintainers", "maintainers": "maintainers"}
+    who = {
+        "everyone": "anyone",
+        "author": "author, maintainers",
+        "reviewers": "reviewers, maintainers",
+        "maintainers": "maintainers",
+    }
     rows = [
         f"| `{command}` | {who[role]} | {what} |"
         for command, role, what in _HELP

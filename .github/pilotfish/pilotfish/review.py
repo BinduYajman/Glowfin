@@ -1,0 +1,368 @@
+"""Reviews and merging: ``/lgtm``, ``/approve``, ``/hold`` and ``/merge``.
+
+Two different yeses, as in Kubernetes:
+
+- ``/lgtm`` ("looks good to me") is about the code: a reviewer read this exact change and found
+  it right. Maintainers and the configured reviewers give it, never the pull request's author.
+  New commits clear it, since they haven't been reviewed.
+- ``/approve`` is about the project: a maintainer says the change is wanted. It survives pushes.
+
+Pilotfish squash-merges a pull request once it has both, no ``/hold``, and every check on its
+head commit has passed. ``/merge`` is a maintainer's shortcut for ``/lgtm`` (unless they wrote
+the pull request) plus ``/approve``, merging as soon as the checks allow.
+
+The state lives in a hidden line of Pilotfish's own review comment on the pull request (labels
+only mirror it, since anyone with triage rights can add labels). A commit status, "Pilotfish /
+review", shows whether the review part is done; making it a required check in the branch rules
+stops anyone from merging around the review with GitHub's button.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import asdict, dataclass
+from typing import Any
+
+from .core import Context, label_path, quiet
+from .github import GitHubError
+from .issues import Outcome, fail
+
+REVIEW_MARKER = "<!-- pilotfish:review -->"
+_STATE_RE = re.compile(r"<!-- pilotfish:review-state (\{.*?\}) -->")
+_PASSED = frozenset({"success", "neutral", "skipped"})
+LABEL_COLOURS = {"lgtm": "0E8A16", "approved": "0E8A16", "hold": "B60205"}
+
+
+@dataclass
+class Mark:
+    by: str
+    sha: str = ""  # for /lgtm: the head commit that was reviewed
+
+
+@dataclass
+class State:
+    lgtm: Mark | None = None
+    approved: Mark | None = None
+    hold: Mark | None = None
+
+    @classmethod
+    def parse(cls, data: dict[str, Any]) -> State:
+        def mark(key: str) -> Mark | None:
+            value = data.get(key)
+            return Mark(str(value["by"]), str(value.get("sha") or "")) if value else None
+
+        return cls(mark("lgtm"), mark("approved"), mark("hold"))
+
+
+def load(ctx: Context, number: int) -> State:
+    """The review state from Pilotfish's own comment (anyone else's is ignored)."""
+    for comment in reversed(ctx.comments(number)):
+        match = _STATE_RE.search(str(comment.get("body") or ""))
+        if match and ctx.mine(comment):
+            return State.parse(json.loads(match.group(1)))
+    return State()
+
+
+def summary(state: State, head: str) -> str:
+    """What the review still needs, or "" when it's done."""
+    missing = []
+    if state.lgtm is None or state.lgtm.sha != head:
+        missing.append("/lgtm")
+    if state.approved is None:
+        missing.append("/approve")
+    if state.hold is not None:
+        return f"On hold ({state.hold.by})"
+    return ("Waiting for " + " and ".join(missing)) if missing else ""
+
+
+def save(ctx: Context, pr: dict[str, Any], state: State, note: str = "") -> None:
+    """Record the state: the review comment, the labels and the commit status."""
+    number = int(pr["number"])
+    head = str(pr["head"]["sha"])
+    data = json.dumps(asdict(state), separators=(",", ":"))
+    rows = [
+        ("LGTM", f"{quiet(state.lgtm.by)} at {state.lgtm.sha[:7]}" if state.lgtm else "not yet"),
+        ("Approved", quiet(state.approved.by) if state.approved else "not yet"),
+        ("Hold", quiet(state.hold.by) if state.hold else "none"),
+    ]
+    body = "\n".join(
+        [
+            f"<!-- pilotfish:review-state {data} -->",
+            "**Review**",
+            "",
+            "| | |",
+            "|---|---|",
+            *[f"| {name} | {value} |" for name, value in rows],
+            "",
+            *([note, ""] if note else []),
+            "I merge this once it has `/lgtm` (from someone other than the author) and "
+            "`/approve` (from a maintainer), no `/hold`, and every check has passed. New commits "
+            "need a new `/lgtm`.",
+        ]
+    )
+    ctx.upsert_comment(number, REVIEW_MARKER, body)
+    settings = ctx.config.review
+    present = {str(label["name"]) for label in pr.get("labels") or []}
+    for name, on, colour in (
+        (settings.lgtm_label, state.lgtm is not None and state.lgtm.sha == head, "lgtm"),
+        (settings.approved_label, state.approved is not None, "approved"),
+        (settings.hold_label, state.hold is not None, "hold"),
+    ):
+        if on and name not in present:
+            ctx.ensure_label(name, LABEL_COLOURS[colour], f"Pilotfish review: {colour}")
+            ctx.gh.post(f"{ctx.gh.base}/issues/{number}/labels", {"labels": [name]})
+        elif not on and name in present:
+            try:
+                ctx.gh.delete(label_path(ctx.gh.base, number, name))
+            except GitHubError:
+                pass
+    set_status(ctx, head, summary(state, head))
+
+
+def set_status(ctx: Context, sha: str, waiting: str) -> None:
+    body = {
+        "state": "pending" if waiting else "success",
+        "context": ctx.config.review.status,
+        "description": (waiting or "Reviewed and approved")[:140],
+    }
+    try:
+        ctx.gh.post(f"{ctx.gh.base}/statuses/{sha}", body)
+    except GitHubError as exc:  # the App may lack the "Commit statuses" permission
+        print(f"::warning::Couldn't set the review status: {exc}")
+
+
+# --- checks and merging -------------------------------------------------------------------------
+
+
+def checks(
+    ctx: Context, sha: str, ignore: frozenset[str] = frozenset()
+) -> tuple[list[str], list[str], list[str]]:
+    """The checks on a commit that failed, that are still running, and the required ones that
+    haven't run, leaving out Pilotfish's own review status and the names in ``ignore``."""
+    failed: list[str] = []
+    running: list[str] = []
+    seen: set[str] = set()
+    runs = ctx.gh.paginate(f"{ctx.gh.base}/commits/{sha}/check-runs", key="check_runs")
+    latest: dict[str, dict[str, Any]] = {}
+    for run in runs:  # a rerun adds a new run with the same name; the newest counts
+        name = str(run.get("name"))
+        if name not in latest or int(run.get("id") or 0) > int(latest[name].get("id") or 0):
+            latest[name] = run
+    for name, run in latest.items():
+        seen.add(name)
+        if name in ignore:
+            continue
+        if run.get("status") != "completed":
+            running.append(name)
+        elif run.get("conclusion") not in _PASSED:
+            failed.append(name)
+    try:
+        combined = ctx.gh.get(f"{ctx.gh.base}/commits/{sha}/status") or {}
+    except GitHubError as exc:  # the App may lack the "Commit statuses" permission
+        print(f"::warning::Couldn't read the commit statuses: {exc}")
+        combined = {}
+    for status in combined.get("statuses") or []:
+        name = str(status.get("context"))
+        seen.add(name)
+        if name == ctx.config.review.status or name in ignore:
+            continue
+        if status.get("state") == "pending":
+            running.append(name)
+        elif status.get("state") != "success":
+            failed.append(name)
+    missing = [name for name in ctx.config.review.required_checks if name not in seen]
+    return failed, running, missing
+
+
+def blockers(
+    ctx: Context, pr: dict[str, Any], state: State, ignore: frozenset[str] = frozenset()
+) -> list[str]:
+    """Everything that stops a merge now, in words for the pull request's thread."""
+    head = str(pr["head"]["sha"])
+    found = []
+    if pr.get("draft"):
+        found.append("it's a draft (mark it ready for review)")
+    if state.hold is not None:
+        found.append(f"{quiet(state.hold.by)} put it on hold (`/unhold` releases it)")
+    if state.lgtm is None or state.lgtm.sha != head:
+        found.append("`/lgtm` from a reviewer other than the author")
+    if state.approved is None:
+        found.append("`/approve` from a maintainer")
+    if pr.get("mergeable") is False:
+        found.append(f"conflicts with `{pr['base']['ref']}` (`/update` can't fix them; rebase)")
+    failed, running, missing = checks(ctx, head, ignore)
+    if failed:
+        found.append("failing checks: " + ", ".join(f"`{n}`" for n in failed))
+    if running:
+        found.append("checks still running: " + ", ".join(f"`{n}`" for n in running))
+    if missing:
+        found.append("checks that haven't run yet: " + ", ".join(f"`{n}`" for n in missing))
+    return found
+
+
+def try_merge(ctx: Context, number: int, ignore: frozenset[str] = frozenset()) -> str:
+    """Merge the pull request if nothing stops it; returns what happened, or what's missing."""
+    pr = dict(ctx.gh.get(f"{ctx.gh.base}/pulls/{number}"))
+    if pr.get("merged"):
+        return "It's merged already."
+    if pr.get("state") != "open":
+        return "It's closed."
+    state = load(ctx, number)
+    found = blockers(ctx, pr, state, ignore)
+    if found:
+        return "I'll merge it once these are sorted:\n\n" + "\n".join(f"- {b}" for b in found)
+    set_status(ctx, str(pr["head"]["sha"]), "")
+    try:
+        ctx.gh.put(
+            f"{ctx.gh.base}/pulls/{number}/merge",
+            {
+                "merge_method": ctx.config.review.merge_method,
+                "sha": pr["head"]["sha"],  # exactly the commit that was reviewed
+                "commit_title": f"{pr['title']} (#{number})",
+            },
+        )
+    except GitHubError as exc:
+        again = dict(ctx.gh.get(f"{ctx.gh.base}/pulls/{number}"))
+        if again.get("merged"):
+            return "It's merged already."
+        return f"GitHub didn't let me merge it: {exc.message}"
+    return "Merged."
+
+
+def merge_ready(ctx: Context, numbers: list[int], ignore: frozenset[str] = frozenset()) -> None:
+    """After checks finish: merge those of ``numbers`` whose review is done (quietly otherwise)."""
+    for number in numbers:
+        pr = dict(ctx.gh.get(f"{ctx.gh.base}/pulls/{number}"))
+        if pr.get("state") != "open" or summary(load(ctx, number), str(pr["head"]["sha"])):
+            continue
+        said = try_merge(ctx, number, ignore)
+        print(f"#{number}: {said.splitlines()[0]}")
+        if said.startswith("GitHub didn't"):
+            ctx.comment(number, said)
+
+
+def pulls_for_run(ctx: Context, run: dict[str, Any]) -> list[int]:
+    """The open pull requests a finished workflow run tested (forks included)."""
+    numbers = [int(pr["number"]) for pr in run.get("pull_requests") or []]
+    owner = str(((run.get("head_repository") or {}).get("owner") or {}).get("login") or "")
+    branch = str(run.get("head_branch") or "")
+    if not numbers and owner and branch:
+        found = ctx.gh.get(f"{ctx.gh.base}/pulls", state="open", head=f"{owner}:{branch}")
+        numbers = [
+            int(pr["number"]) for pr in found or [] if pr["head"]["sha"] == run.get("head_sha")
+        ]
+    return numbers
+
+
+def on_push(ctx: Context, pr: dict[str, Any]) -> None:
+    """New commits on a pull request: an earlier /lgtm no longer covers the code."""
+    state = load(ctx, int(pr["number"]))
+    head = str(pr["head"]["sha"])
+    if state.lgtm is not None and state.lgtm.sha != head:
+        state.lgtm = None
+        save(ctx, pr, state, note="New commits arrived after the `/lgtm`: it needs a new one.")
+    else:
+        set_status(ctx, head, summary(state, head))
+
+
+# --- commands ---------------------------------------------------------------------------------
+
+
+def _open_pull(ctx: Context, thread: dict[str, Any]) -> dict[str, Any] | Outcome:
+    if "pull_request" not in thread:
+        return fail("That works on pull requests.")
+    pr = dict(ctx.gh.get(f"{ctx.gh.base}/pulls/{thread['number']}"))
+    if pr.get("state") != "open":
+        return fail("This pull request isn't open.")
+    return pr
+
+
+def _may_review(ctx: Context, actor: str) -> bool:
+    reviewers = {name.lower() for name in ctx.config.review.reviewers}
+    return ctx.can_triage(actor) or actor.lower() in reviewers
+
+
+def _cancel(args: str) -> bool:
+    return args.split()[:1] == ["cancel"]
+
+
+def _after(ctx: Context, pr: dict[str, Any], state: State, said: str) -> Outcome:
+    save(ctx, pr, state)
+    if summary(state, str(pr["head"]["sha"])):
+        return Outcome(message=said)
+    result = try_merge(ctx, int(pr["number"]))
+    return Outcome(message=result if result == "Merged." else f"{said} {result}".strip())
+
+
+def lgtm(ctx: Context, thread: dict[str, Any], actor: str, args: str) -> Outcome:
+    pr = _open_pull(ctx, thread)
+    if isinstance(pr, Outcome):
+        return pr
+    state = load(ctx, int(pr["number"]))
+    if _cancel(args):
+        if state.lgtm is None:
+            return fail("There's no `/lgtm` to cancel.")
+        if state.lgtm.by.lower() != actor.lower() and not ctx.is_maintainer(actor):
+            return fail(f"Only {quiet(state.lgtm.by)} or a maintainer can cancel that `/lgtm`.")
+        state.lgtm = None
+        save(ctx, pr, state)
+        return Outcome(message="`/lgtm` cancelled.")
+    if not _may_review(ctx, actor):
+        return fail("Only maintainers and the project's reviewers can give `/lgtm`.")
+    if actor.lower() == str(pr["user"]["login"]).lower():
+        return fail("Authors can't `/lgtm` their own pull request; someone else reviews it.")
+    state.lgtm = Mark(actor, str(pr["head"]["sha"]))
+    return _after(ctx, pr, state, "")
+
+
+def approve(ctx: Context, thread: dict[str, Any], actor: str, args: str) -> Outcome:
+    pr = _open_pull(ctx, thread)
+    if isinstance(pr, Outcome):
+        return pr
+    if not ctx.is_maintainer(actor):
+        return fail("Only maintainers can `/approve`.")
+    state = load(ctx, int(pr["number"]))
+    if _cancel(args):
+        state.approved = None
+        save(ctx, pr, state)
+        return Outcome(message="`/approve` cancelled.")
+    state.approved = Mark(actor)
+    return _after(ctx, pr, state, "")
+
+
+def hold(ctx: Context, thread: dict[str, Any], actor: str, args: str) -> Outcome:
+    pr = _open_pull(ctx, thread)
+    if isinstance(pr, Outcome):
+        return pr
+    author = str(pr["user"]["login"]).lower() == actor.lower()
+    if not (author or _may_review(ctx, actor)):
+        return fail("Only the author, maintainers and reviewers can hold a pull request.")
+    state = load(ctx, int(pr["number"]))
+    if _cancel(args):
+        if state.hold is None:
+            return fail("It isn't on hold.")
+        state.hold = None
+        return _after(ctx, pr, state, "Released.")
+    state.hold = Mark(actor)
+    save(ctx, pr, state)
+    return Outcome(message="On hold: I won't merge it until someone comments `/unhold`.")
+
+
+def unhold(ctx: Context, thread: dict[str, Any], actor: str, args: str) -> Outcome:
+    return hold(ctx, thread, actor, "cancel")
+
+
+def merge(ctx: Context, thread: dict[str, Any], actor: str, args: str) -> Outcome:
+    pr = _open_pull(ctx, thread)
+    if isinstance(pr, Outcome):
+        return pr
+    if not ctx.is_maintainer(actor):
+        return fail("Only maintainers can `/merge`.")
+    state = load(ctx, int(pr["number"]))
+    state.approved = Mark(actor)
+    if actor.lower() != str(pr["user"]["login"]).lower():
+        state.lgtm = Mark(actor, str(pr["head"]["sha"]))
+    save(ctx, pr, state)
+    result = try_merge(ctx, int(pr["number"]))
+    return Outcome(ok=result == "Merged." or result.startswith("I'll merge"), message=result)

@@ -29,6 +29,10 @@ Write a command on a line of its own in an issue or pull request comment. Pilotf
 | `/duplicate #12` | maintainers | Close as a duplicate of #12 |
 | `/retest` | the author, maintainers | Run a pull request's failed checks again |
 | `/update` | the author, maintainers | Bring a pull request's branch up to date with its base |
+| `/lgtm`, `/lgtm cancel` | maintainers and reviewers, not the author | The code looks right ([Review and merging](#review-and-merging)) |
+| `/approve`, `/approve cancel` | maintainers | The change is wanted |
+| `/hold`, `/unhold` | the author, maintainers, reviewers | Stop Pilotfish merging, or let it go ahead |
+| `/merge` | maintainers | `/lgtm` and `/approve` in one; merges once the checks pass |
 | `/backport 0.2` | maintainers | Copy a merged pull request to the 0.2 release branch |
 | `/release`, `/release 0.3.0`, `/release refresh` | maintainers | Prepare the release pull request ([Releases and versions](/docs/project/releasing/)) |
 | `/glowfin where`, `/glowfin ask`, `/glowfin check` | anyone for `where`, maintainers for the others | Answers from the code, by Glowfin's [GitHub bot](/docs/guides/github-bot/) |
@@ -74,6 +78,29 @@ It labels the pull request by area (`area/drift`, `area/website`, ...) and size,
 changed lines outside lock files and generated pages: `size/XS` under 10, `size/S` under 50,
 `size/M` under 200, `size/L` under 500 and `size/XL` above. A first pull request to Glowfin gets
 a welcome with what to expect.
+
+## Review and merging
+
+Two different yeses, as in Kubernetes:
+
+- **`/lgtm`** ("looks good to me") is about the code: someone read this exact change and found it
+  right. Maintainers and the people listed under `[review] reviewers` give it, never the pull
+  request's author. New commits clear it, since they haven't been reviewed.
+- **`/approve`** is about the project: a maintainer says the change is wanted. It stays when new
+  commits arrive.
+
+Pilotfish squash-merges the pull request, at the commit that was reviewed, as soon as it has one
+`/lgtm` and one `/approve`, nobody has put it on `/hold`, and every check on its latest commit
+has passed (including the ones under `[review] required_checks`, so it can't merge before CI has
+started). If the checks are still running, it merges when they finish.
+
+A maintainer reviewing someone else's pull request can comment **`/merge`**: that's `/lgtm` and
+`/approve` at once. A maintainer's own pull request still needs a `/lgtm` from someone else.
+
+The **Pilotfish / review** status shows what's missing ("Waiting for /lgtm and /approve"). With
+that status required by the branch rules, the merge button stays locked until the review is
+done, too. Labels (`lgtm`, `approved`, `hold`) mirror the state for filtering; Pilotfish keeps
+the real record in its own review comment, so adding a label by hand changes nothing.
 
 ## Every day
 

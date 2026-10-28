@@ -52,6 +52,19 @@ class Releases:
 
 
 @dataclass
+class Review:
+    reviewers: list[str] = field(default_factory=list)  # may /lgtm without write access
+    lgtm_label: str = "lgtm"
+    approved_label: str = "approved"
+    hold_label: str = "hold"
+    status: str = "Pilotfish / review"  # commit status: success once reviewed and approved
+    merge_method: str = "squash"
+    # Checks that must have run (and passed) before a merge, so a pull request whose CI hasn't
+    # started yet isn't merged. Every other check on the commit must pass too.
+    required_checks: list[str] = field(default_factory=list)
+
+
+@dataclass
 class Dashboard:
     title: str = "Maintainer dashboard"
     waiting_after_days: int = 2
@@ -65,6 +78,7 @@ class Config:
     pulls: Pulls = field(default_factory=Pulls)
     issues: Issues = field(default_factory=Issues)
     releases: Releases = field(default_factory=Releases)
+    review: Review = field(default_factory=Review)
     dashboard: Dashboard = field(default_factory=Dashboard)
 
 

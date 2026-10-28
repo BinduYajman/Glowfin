@@ -23,7 +23,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import daily, issues, pulls, releases
+from . import daily, issues, pulls, releases, review
 from .config import load
 from .core import MARKER, Context, is_bot, label_path, parse_commands
 from .github import GitHub, GitHubError
@@ -41,6 +41,11 @@ HANDLERS: dict[str, Handler] = {
     "help": issues.help_command,
     "retest": pulls.retest,
     "update": pulls.update,
+    "lgtm": review.lgtm,
+    "approve": review.approve,
+    "hold": review.hold,
+    "unhold": review.unhold,
+    "merge": review.merge,
     "backport": releases.backport,
     "release": releases.release_command,
 }
@@ -98,9 +103,14 @@ def run(ctx: Context, event_name: str, event: dict[str, Any]) -> int:
             print(releases.sync_release_pr(ctx, branch)[1])
     elif event_name == "workflow_run":
         run_info = event.get("workflow_run") or {}
-        tag = str(run_info.get("head_branch") or "")
-        if run_info.get("conclusion") == "success" and tag.startswith("v"):
-            print("Announced on", releases.announce(ctx, tag))
+        if run_info.get("conclusion") != "success":
+            return 0
+        if run_info.get("name") == "Release":
+            tag = str(run_info.get("head_branch") or "")
+            if tag.startswith("v"):
+                print("Announced on", releases.announce(ctx, tag))
+        elif run_info.get("event") == "pull_request":  # CI passed: merge what's reviewed
+            review.merge_ready(ctx, review.pulls_for_run(ctx, run_info))
     elif event_name in ("schedule", "workflow_dispatch"):
         if os.environ.get("PILOTFISH_DISPATCH") == "release":
             print(releases.sync_release_pr(ctx, "main", force=True)[1])

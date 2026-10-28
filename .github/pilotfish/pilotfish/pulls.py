@@ -22,6 +22,7 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from . import disclosure
+from . import review as reviews
 from .core import Context, is_bot, label_path, quiet
 from .github import GitHubError
 from .issues import Outcome, fail
@@ -254,6 +255,7 @@ def run_check(ctx: Context, event: dict[str, Any]) -> int:
         return 0
     report = review(ctx, pr)
     _apply_labels(ctx, pr, report)
+    reviews.on_push(ctx, pr)  # a new head commit: clear a stale /lgtm, set the review status
     if event.get("action") == "opened" and pr.get("author_association") in _FIRST_TIMERS:
         ctx.upsert_comment(int(pr["number"]), WELCOME_MARKER, welcome_text(ctx, author))
     text = comment_text(report)
@@ -263,7 +265,11 @@ def run_check(ctx: Context, event: dict[str, Any]) -> int:
         with open(summary, "a", encoding="utf-8") as handle:
             handle.write(text + "\n")
     print(text)
-    return 1 if report.problems else 0
+    if report.problems:
+        return 1
+    # This check passes: if CI finished first, nothing else will try the merge.
+    reviews.merge_ready(ctx, [int(pr["number"])], ignore=frozenset({"pull request"}))
+    return 0
 
 
 def _pull(ctx: Context, thread: dict[str, Any]) -> dict[str, Any] | None:
