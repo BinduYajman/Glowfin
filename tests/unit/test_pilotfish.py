@@ -1,0 +1,793 @@
+"""Pilotfish, the repository bot (.github/pilotfish), against a fake GitHub and real git repos."""
+
+from __future__ import annotations
+
+import copy
+import subprocess
+import sys
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / ".github" / "pilotfish"))
+
+from pilotfish import daily, issues, pulls, releases  # noqa: E402
+from pilotfish.__main__ import on_comment  # noqa: E402
+from pilotfish.config import Config, load  # noqa: E402
+from pilotfish.core import Context, parse_commands  # noqa: E402
+from pilotfish.github import GitHubError  # noqa: E402
+from pilotfish.releases import Version  # noqa: E402
+
+BASE = "/repos/o/r"
+BOT = "pilotfish-bot[bot]"
+NOW = datetime(2026, 12, 13, 12, 0, tzinfo=UTC)
+
+
+class FakeGitHub:
+    """Canned answers by (method, path); every request is recorded."""
+
+    def __init__(self) -> None:
+        self.repo = "o/r"
+        self.base = BASE
+        self.routes: dict[tuple[str, str], Any] = {}
+        self.calls: list[tuple[str, str, Any, Any]] = []
+
+    def on(self, method: str, path: str, response: Any) -> None:
+        self.routes[(method, path)] = response
+
+    def request(self, method: str, path: str, body: Any = None, params: Any = None) -> Any:
+        self.calls.append((method, path, body, params))
+        if (method, path) in self.routes:
+            response = self.routes[(method, path)]
+            if callable(response):
+                response = response(body, params)
+            if isinstance(response, GitHubError):
+                raise response
+            return copy.deepcopy(response)
+        if method == "GET":
+            raise GitHubError(404, f"no route for {path}")
+        return {}
+
+    def get(self, path: str, **params: Any) -> Any:
+        return self.request("GET", path, params=params or None)
+
+    def post(self, path: str, body: Any = None) -> Any:
+        return self.request("POST", path, body)
+
+    def patch(self, path: str, body: Any) -> Any:
+        return self.request("PATCH", path, body)
+
+    def put(self, path: str, body: Any = None) -> Any:
+        return self.request("PUT", path, body)
+
+    def delete(self, path: str, body: Any = None) -> Any:
+        return self.request("DELETE", path, body)
+
+    def paginate(self, path: str, limit: int = 3000, **params: Any) -> list[Any]:
+        if ("GET", path) not in self.routes:
+            return []
+        return list(self.request("GET", path, params=params or None) or [])
+
+    def sent(self, method: str, path: str) -> list[Any]:
+        return [body for m, p, body, _ in self.calls if m == method and p == path]
+
+
+def make_ctx(
+    gh: FakeGitHub, root: Path | None = None, config: Config | None = None, kind: str = "app"
+) -> Context:
+    return Context(
+        gh=gh,  # type: ignore[arg-type]
+        config=config or Config(),
+        bot_login=BOT,
+        token_kind=kind,
+        root=root or Path("."),
+        now=NOW,
+    )
+
+
+def roles(gh: FakeGitHub, **people: str) -> None:
+    for login, role in people.items():
+        gh.on("GET", f"{BASE}/collaborators/{login}/permission", {"role_name": role})
+
+
+def search(counts: dict[str, int]) -> Callable[[Any, Any], dict[str, Any]]:
+    """A /search/issues route: the count for the first key the query contains, else 0."""
+
+    def answer(body: Any, params: Any) -> dict[str, Any]:
+        query = params["q"]
+        for key, count in counts.items():
+            if key in query:
+                return {"total_count": count, "items": [{"number": n} for n in range(1, count + 1)]}
+        return {"total_count": 0, "items": []}
+
+    return answer
+
+
+def issue(number: int = 7, **extra: Any) -> dict[str, Any]:
+    return {
+        "number": number,
+        "state": "open",
+        "title": "Support Lua",
+        "user": {"login": "reporter"},
+        "labels": [],
+        "assignees": [],
+        **extra,
+    }
+
+
+# --- commands and settings ---------------------------------------------------------------------
+
+
+def test_commands_are_lines_of_their_own_outside_code_and_quotes() -> None:
+    body = (
+        "Thanks!\n/assign\n> /close\n```\n/label bug\n```\n/glowfin where\n"
+        "/claim\n  /label good first issue, area/cli\nsee /help inline"
+    )
+    found = parse_commands(body)
+    assert [(c.name, c.args) for c in found] == [
+        ("assign", ""),
+        ("assign", ""),
+        ("label", "good first issue, area/cli"),
+    ]
+
+
+def test_settings_file_overrides_defaults_and_rejects_typos(tmp_path: Path) -> None:
+    path = tmp_path / "pilotfish.toml"
+    path.write_text('triagers = ["ana"]\n[assign]\nmax_open = 3\n', encoding="utf-8")
+    config = load(path)
+    assert config.triagers == ["ana"] and config.assign.max_open == 3
+    assert config.assign.remind_after_days == 7
+    path.write_text("[assign]\nmax_opne = 3\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="max_opne"):
+        load(path)
+    assert load(tmp_path / "missing.toml").pulls.require_issue
+
+
+def test_repository_settings_file_loads() -> None:
+    config = load(ROOT / ".github" / "pilotfish.toml")
+    assert config.pulls.areas and "good first issue" in config.assign.first_timer_labels
+
+
+# --- claiming issues ------------------------------------------------------------------------------
+
+
+def test_a_contributor_claims_a_free_issue() -> None:
+    gh = FakeGitHub()
+    gh.on("GET", "/search/issues", search({}))
+    gh.on("POST", f"{BASE}/issues/7/assignees", {"assignees": [{"login": "ana"}]})
+    outcome = issues.assign(make_ctx(gh), issue(), "ana", "")
+    assert outcome.ok and "@ana, this issue is yours" in outcome.message
+    assert "Fixes #7" in outcome.message
+    assert gh.sent("POST", f"{BASE}/issues/7/assignees") == [{"assignees": ["ana"]}]
+
+
+def test_a_claimed_issue_stays_with_its_holder() -> None:
+    gh = FakeGitHub()
+    outcome = issues.assign(make_ctx(gh), issue(assignees=[{"login": "bo"}]), "ana", "")
+    assert not outcome.ok and "`bo`" in outcome.message and "@bo" not in outcome.message
+    assert not gh.sent("POST", f"{BASE}/issues/7/assignees")
+
+
+def test_claims_are_limited_per_person() -> None:
+    gh = FakeGitHub()
+    gh.on("GET", "/search/issues", search({"is:issue is:open assignee:ana": 2}))
+    outcome = issues.assign(make_ctx(gh), issue(), "ana", "")
+    assert not outcome.ok and "limit is 2" in outcome.message and "#1, #2" in outcome.message
+
+
+def test_good_first_issues_are_kept_for_first_contributions() -> None:
+    gh = FakeGitHub()
+    gh.on("GET", "/search/issues", search({"is:pr is:merged author:ana": 1}))
+    labelled = issue(labels=[{"name": "good first issue"}])
+    outcome = issues.assign(make_ctx(gh), labelled, "ana", "")
+    assert not outcome.ok and "first contribution" in outcome.message
+
+    gh.on("GET", "/search/issues", search({'label:"good first issue"': 1}))
+    outcome = issues.assign(make_ctx(gh), labelled, "ana", "")
+    assert not outcome.ok and "already hold" in outcome.message
+
+
+def test_issues_awaiting_a_decision_cannot_be_claimed() -> None:
+    gh = FakeGitHub()
+    gh.on("GET", "/search/issues", search({}))
+    outcome = issues.assign(make_ctx(gh), issue(labels=[{"name": "needs-decision"}]), "ana", "")
+    assert not outcome.ok and "needs-decision" in outcome.message
+
+
+def test_only_maintainers_assign_others_and_they_skip_the_limits() -> None:
+    gh = FakeGitHub()
+    outcome = issues.assign(make_ctx(gh), issue(), "ana", "@bo")
+    assert not outcome.ok and "Only maintainers" in outcome.message
+
+    roles(gh, maint="admin")
+    gh.on("GET", "/search/issues", search({"assignee": 9}))
+    gh.on("POST", f"{BASE}/issues/7/assignees", {"assignees": [{"login": "bo"}]})
+    outcome = issues.assign(make_ctx(gh), issue(assignees=[{"login": "cy"}]), "maint", "@bo")
+    assert outcome.ok and "@bo, this issue is yours" in outcome.message
+
+
+def test_maintainers_taking_an_issue_get_no_speech() -> None:
+    gh = FakeGitHub()
+    roles(gh, maint="write")
+    gh.on("POST", f"{BASE}/issues/7/assignees", {"assignees": [{"login": "maint"}]})
+    assert issues.assign(make_ctx(gh), issue(), "maint", "").message == ""
+
+
+def test_an_assignment_github_refuses_is_reported() -> None:
+    gh = FakeGitHub()
+    gh.on("GET", "/search/issues", search({}))
+    gh.on("POST", f"{BASE}/issues/7/assignees", {"assignees": []})
+    outcome = issues.assign(make_ctx(gh), issue(), "ana", "")
+    assert not outcome.ok and "didn't accept" in outcome.message
+
+
+def test_pull_requests_and_closed_issues_are_not_claimable() -> None:
+    gh = FakeGitHub()
+    assert not issues.assign(make_ctx(gh), issue(pull_request={}), "ana", "").ok
+    assert not issues.assign(make_ctx(gh), issue(state="closed"), "ana", "").ok
+
+
+def test_unassign_yourself_or_as_a_maintainer() -> None:
+    gh = FakeGitHub()
+    held = issue(assignees=[{"login": "ana"}, {"login": "bo"}])
+    outcome = issues.unassign(make_ctx(gh), held, "ana", "")
+    assert outcome.ok and "free for others" in outcome.message
+    assert gh.sent("DELETE", f"{BASE}/issues/7/assignees") == [{"assignees": ["ana"]}]
+    assert not issues.unassign(make_ctx(gh), held, "ana", "@bo").ok
+    assert not issues.unassign(make_ctx(gh), held, "cy", "").ok
+
+
+# --- labels, closing, duplicates, help ---------------------------------------------------------
+
+
+def test_maintainers_add_existing_labels_and_hear_about_missing_ones() -> None:
+    gh = FakeGitHub()
+    roles(gh, maint="maintain")
+    gh.on("GET", f"{BASE}/labels/good%20first%20issue", {"name": "good first issue"})
+    outcome = issues.label(make_ctx(gh), issue(), "maint", "good first issue, nope")
+    assert not outcome.ok and "`nope`" in outcome.message
+    assert gh.sent("POST", f"{BASE}/issues/7/labels") == [{"labels": ["good first issue"]}]
+
+
+def test_contributors_may_only_touch_open_labels() -> None:
+    gh = FakeGitHub()
+    gh.on("GET", f"{BASE}/labels/question", {"name": "question"})
+    assert not issues.label(make_ctx(gh), issue(), "ana", "question").ok
+    config = Config(open_labels=["question"])
+    assert issues.label(make_ctx(gh, config=config), issue(), "ana", "question").ok
+
+
+def test_authors_close_and_reopen_their_own_issues() -> None:
+    gh = FakeGitHub()
+    assert issues.close(make_ctx(gh), issue(), "reporter", "not planned").ok
+    assert gh.sent("PATCH", f"{BASE}/issues/7") == [
+        {"state": "closed", "state_reason": "not_planned"}
+    ]
+    assert not issues.reopen(make_ctx(gh), issue(), "stranger", "").ok
+
+
+def test_duplicates_are_closed_with_a_pointer() -> None:
+    gh = FakeGitHub()
+    roles(gh, maint="admin")
+    gh.on("GET", f"{BASE}/issues/3", issue(3))
+    assert issues.duplicate(make_ctx(gh), issue(), "maint", "#3").ok
+    assert {"body": "Duplicate of #3"} in gh.sent("POST", f"{BASE}/issues/7/comments")
+    assert gh.sent("PATCH", f"{BASE}/issues/7")[0]["state"] == "closed"
+    assert not issues.duplicate(make_ctx(gh), issue(), "maint", "#7").ok
+    assert not issues.duplicate(make_ctx(gh), issue(), "ana", "#3").ok
+
+
+def test_help_shows_maintainer_commands_only_to_maintainers() -> None:
+    gh = FakeGitHub()
+    roles(gh, maint="admin")
+    assert "/backport" not in issues.help_text(make_ctx(gh), "ana")
+    assert "/backport" in issues.help_text(make_ctx(gh), "maint")
+
+
+def comment_event(body: str, login: str = "ana", **thread: Any) -> dict[str, Any]:
+    return {
+        "action": "created",
+        "comment": {"id": 99, "body": body, "user": {"login": login, "type": "User"}},
+        "issue": issue(**thread),
+    }
+
+
+def test_a_comment_runs_its_commands_and_replies_once() -> None:
+    gh = FakeGitHub()
+    gh.on("GET", "/search/issues", search({}))
+    gh.on("POST", f"{BASE}/issues/7/assignees", {"assignees": [{"login": "ana"}]})
+    on_comment(make_ctx(gh), comment_event("/assign\n/label bug"))
+    replies = gh.sent("POST", f"{BASE}/issues/7/comments")
+    assert len(replies) == 1
+    assert "`/assign`: @ana" in replies[0]["body"] and "`/label`: Only" in replies[0]["body"]
+    assert gh.sent("POST", f"{BASE}/issues/comments/99/reactions") == [{"content": "confused"}]
+
+
+def test_bots_and_plain_comments_are_ignored_and_authors_clear_needs_info() -> None:
+    gh = FakeGitHub()
+    on_comment(make_ctx(gh), comment_event("/assign", login="dependabot[bot]"))
+    assert gh.calls == []
+    labels = [{"name": "needs-info"}]
+    on_comment(make_ctx(gh), comment_event("Here are the logs", login="reporter", labels=labels))
+    assert [c[:2] for c in gh.calls] == [("DELETE", f"{BASE}/issues/7/labels/needs-info")]
+
+
+# --- the pull request check ------------------------------------------------------------------------
+
+TEMPLATE = (ROOT / ".github" / "PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
+FILLED = TEMPLATE.replace("- [ ] I did not use AI tools", "- [x] I did not use AI tools").replace(
+    "- [ ] I have read and understood every line", "- [x] I have read and understood every line"
+)
+
+
+def pull(title: str = "fix(drift): skip vendored folders", body: str = "", **extra: Any) -> dict:
+    return {
+        "number": 40,
+        "title": title,
+        "body": body or "Fixes #7\n\n" + FILLED,
+        "user": {"login": "ana", "type": "User"},
+        "labels": [],
+        "head": {"ref": "fix-drift", "sha": "abc1234def", "repo": {"full_name": "ana/r"}},
+        "base": {"ref": "main"},
+        "author_association": "CONTRIBUTOR",
+        **extra,
+    }
+
+
+def pr_routes(gh: FakeGitHub, files: list[dict[str, Any]], assignees: list[str]) -> None:
+    gh.on("GET", f"{BASE}/pulls/40/files", files)
+    gh.on("GET", f"{BASE}/pulls/40/commits", [{"sha": "abc", "commit": {"message": "fix"}}])
+    gh.on("GET", f"{BASE}/issues/7", issue(assignees=[{"login": a} for a in assignees]))
+
+
+def test_pull_request_titles_must_be_conventional_commits() -> None:
+    types = Config().pulls.title_types
+    assert pulls.title_problem("fix(drift)!: drop the old flag", types) == ""
+    assert pulls.title_problem("feat: tours", types) == ""
+    assert pulls.title_problem("Fix the drift thing", types)
+    assert pulls.title_problem("fix:no space", types)
+
+
+def test_linked_issues_are_read_from_the_description() -> None:
+    body = "Fixes #7, closes https://github.com/o/r/issues/9\n<!-- Fixes #1 -->\nsee #3"
+    assert pulls.linked_issues(body, "o/r") == [7, 9]
+
+
+def test_sizes_and_areas_come_from_the_files() -> None:
+    files = [
+        {"filename": "src/glowfin/drift/x.py", "additions": 30, "deletions": 5},
+        {"filename": "uv.lock", "additions": 900, "deletions": 900},
+    ]
+    assert pulls.size_label(files, Config().pulls.sizes, ["uv.lock"]) == "size/S"
+    areas = {"area/drift": ["src/glowfin/drift/"], "area/website": ["website/"]}
+    assert pulls.area_labels(files, areas) == ["area/drift"]
+
+
+def test_a_complete_pull_request_passes() -> None:
+    gh = FakeGitHub()
+    files = [{"filename": "changelog.d/7.fixed.md", "status": "added", "additions": 1}]
+    pr_routes(gh, files, ["ana"])
+    report = pulls.review(make_ctx(gh), pull())
+    assert report.problems == [] and report.size == "size/XS"
+
+
+def test_problems_are_listed_for_a_contributor() -> None:
+    gh = FakeGitHub()
+    pr_routes(gh, [{"filename": "changelog.d/notes.md", "status": "added"}], ["bo"])
+    report = pulls.review(make_ctx(gh), pull(body="Fixes #7"))
+    text = "\n".join(report.problems)
+    assert "#7 is assigned to `bo`" in text
+    assert "`changelog.d/notes.md` isn't a changelog entry name" in text
+    assert "AI use" in text
+
+
+def test_a_fix_needs_a_changelog_entry_unless_skipped() -> None:
+    gh = FakeGitHub()
+    pr_routes(gh, [{"filename": "src/a.py", "status": "modified"}], ["ana"])
+    assert any("Add a changelog entry" in p for p in pulls.review(make_ctx(gh), pull()).problems)
+    skipped = pull(labels=[{"name": "skip-changelog"}])
+    assert pulls.review(make_ctx(gh), skipped).problems == []
+    docs = pull(title="docs: fix a typo")
+    assert pulls.review(make_ctx(gh), docs).problems == []
+
+
+def test_contributors_must_link_an_issue_but_maintainers_need_not() -> None:
+    gh = FakeGitHub()
+    pr_routes(gh, [{"filename": "changelog.d/+typo.fixed.md", "status": "added"}], [])
+    unlinked = pull(body=FILLED)
+    assert any("Fixes #12" in p for p in pulls.review(make_ctx(gh), unlinked).problems)
+    roles(gh, ana="write")
+    assert pulls.review(make_ctx(gh), unlinked).problems == []
+
+
+def test_the_check_labels_comments_and_fails_until_fixed() -> None:
+    gh = FakeGitHub()
+    pr_routes(gh, [{"filename": "src/glowfin/drift/a.py", "status": "modified"}], ["ana"])
+    event = {"action": "opened", "pull_request": pull(author_association="FIRST_TIME_CONTRIBUTOR")}
+    assert pulls.run_check(make_ctx(gh), event) == 1
+    comments = [b["body"] for b in gh.sent("POST", f"{BASE}/issues/40/comments")]
+    assert any("Welcome, @ana" in c for c in comments)
+    assert any(pulls.PR_MARKER in c and "changelog entry" in c for c in comments)
+    assert {"labels": ["size/XS"]} in gh.sent("POST", f"{BASE}/issues/40/labels")
+
+
+def test_bot_pull_requests_are_not_checked() -> None:
+    gh = FakeGitHub()
+    bot_pr = pull(user={"login": BOT, "type": "Bot"})
+    assert pulls.run_check(make_ctx(gh), {"action": "opened", "pull_request": bot_pr}) == 0
+    assert gh.calls == []
+
+
+def test_retest_reruns_the_latest_failed_run_of_each_workflow() -> None:
+    gh = FakeGitHub()
+    gh.on("GET", f"{BASE}/pulls/40", pull())
+    gh.on(
+        "GET",
+        f"{BASE}/actions/runs",
+        {
+            "workflow_runs": [
+                {"id": 3, "workflow_id": 1, "name": "CI", "conclusion": "failure"},
+                {"id": 2, "workflow_id": 1, "name": "CI", "conclusion": "success"},
+                {"id": 1, "workflow_id": 2, "name": "Docs", "conclusion": "success"},
+            ]
+        },
+    )
+    outcome = pulls.retest(make_ctx(gh), issue(40, pull_request={}), "ana", "")
+    assert outcome.ok and "`CI`" in outcome.message
+    assert [c[1] for c in gh.calls if c[0] == "POST"] == [
+        f"{BASE}/actions/runs/3/rerun-failed-jobs"
+    ]
+    assert not pulls.retest(make_ctx(gh), issue(40, pull_request={}), "stranger", "").ok
+
+
+# --- releases ----------------------------------------------------------------------------------------
+
+
+def test_versions_parse_and_order() -> None:
+    assert Version.parse("0.3.0rc1") < Version.parse("0.3.0") < Version.parse("v0.10.0")
+    assert str(Version.parse("1.2.3rc4")) == "1.2.3rc4"
+    with pytest.raises(ValueError):
+        Version.parse("0.3")
+
+
+def fragments(tmp_path: Path, **files: str) -> list[releases.Fragment]:
+    folder = tmp_path / "changelog.d"
+    folder.mkdir(exist_ok=True)
+    for name, text in files.items():
+        (folder / name.replace("_", ".")).write_text(text, encoding="utf-8")
+    (folder / "README.md").write_text("How to write entries.", encoding="utf-8")
+    return releases.read_fragments(folder)
+
+
+def test_entries_decide_the_next_version(tmp_path: Path) -> None:
+    fixed = fragments(tmp_path, **{"12_fixed_md": "A fix."})
+    assert str(releases.next_version(Version.parse("0.2.1"), fixed)) == "0.2.2"
+    added = fragments(tmp_path, **{"13_added_md": "A feature."})
+    assert str(releases.next_version(Version.parse("0.2.1"), added)) == "0.3.0"
+    breaking = fragments(tmp_path, **{"14_breaking_md": "Gone."})
+    assert str(releases.next_version(Version.parse("0.2.1"), breaking)) == "0.3.0"
+    assert str(releases.next_version(Version.parse("1.2.1"), breaking)) == "2.0.0"
+    assert str(releases.next_version(Version.parse("0.3.0rc1"), fixed)) == "0.3.0"
+
+
+def test_entries_render_as_keep_a_changelog_sections(tmp_path: Path) -> None:
+    found = fragments(
+        tmp_path,
+        **{
+            "20_fixed_md": "Second fix.",
+            "3_fixed_md": "First fix,\nover two lines.",
+            "+typo_added_md": "Something new.",
+            "9_added_2_md": "Another new thing.",
+            "notes_md": "ignored",
+        },
+    )
+    text = releases.render_section(found, "https://x/issues")
+    assert text == (
+        "### Added\n\n- Another new thing. ([#9](https://x/issues/9))\n- Something new.\n\n"
+        "### Fixed\n\n- First fix,\n  over two lines. ([#3](https://x/issues/3))\n"
+        "- Second fix. ([#20](https://x/issues/20))"
+    )
+
+
+CHANGELOG = """# Changelog
+
+Intro.
+
+## [Unreleased]
+
+Waiting entries are in changelog.d.
+
+## [0.2.1]
+
+### Fixed
+
+- Old fix.
+
+[Unreleased]: https://github.com/o/r/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/o/r/compare/v0.2.0...v0.2.1
+"""
+
+
+def test_a_release_goes_after_unreleased_with_its_compare_link() -> None:
+    text = releases.add_to_changelog(CHANGELOG, "0.2.1", "0.2.2", "### Fixed\n\n- New.", "U")
+    assert (
+        "Waiting entries are in changelog.d.\n\n## [0.2.2]\n\n### Fixed\n\n- New.\n\n## [0.2.1]"
+        in text
+    )
+    assert (
+        "[Unreleased]: U/compare/v0.2.2...HEAD\n[0.2.2]: U/compare/v0.2.1...v0.2.2\n[0.2.1]:"
+        in text
+    )
+    assert releases.notes_for(text, "0.2.2") == "### Fixed\n\n- New."
+    assert releases.notes_for(text, "0.2.1") == "### Fixed\n\n- Old fix."
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+        cwd=cwd, capture_output=True, encoding="utf-8", check=True,
+    ).stdout.strip()  # fmt: skip
+
+
+@pytest.fixture
+def checkout(tmp_path: Path) -> Path:
+    """A clone of a bare 'origin' holding a tiny Glowfin at 0.2.1 with one fix waiting."""
+    origin = tmp_path / "origin.git"
+    git(tmp_path, "init", "--quiet", "--bare", "-b", "main", str(origin))
+    work = tmp_path / "work"
+    git(tmp_path, "clone", "--quiet", str(origin), str(work))
+    (work / "pyproject.toml").write_text(
+        '[project]\nname = "glowfin"\nversion = "0.2.1"\n', encoding="utf-8", newline="\n"
+    )
+    (work / "src" / "glowfin").mkdir(parents=True)
+    (work / "src" / "glowfin" / "__init__.py").write_text(
+        '__version__ = "0.2.1"\n', encoding="utf-8", newline="\n"
+    )
+    (work / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8", newline="\n")
+    (work / "changelog.d").mkdir()
+    (work / "changelog.d" / "README.md").write_text(
+        "How to write entries.\n", encoding="utf-8", newline="\n"
+    )
+    (work / "changelog.d" / "12.fixed.md").write_text(
+        "Fixed the thing.\n", encoding="utf-8", newline="\n"
+    )
+    git(work, "add", "-A")
+    git(work, "commit", "--quiet", "-m", "first")
+    git(work, "push", "--quiet", "origin", "HEAD:main")
+    return work
+
+
+def release_gh() -> FakeGitHub:
+    gh = FakeGitHub()
+    gh.on("GET", f"/users/{BOT.replace('[', '%5B').replace(']', '%5D')}", {"id": 5})
+    gh.on("GET", f"{BASE}/pulls", [])
+    gh.on("POST", f"{BASE}/pulls", {"number": 50})
+    return gh
+
+
+def test_the_release_pull_request_is_built_from_the_entries(checkout: Path) -> None:
+    gh = release_gh()
+    pr, said = releases.sync_release_pr(make_ctx(gh, root=checkout))
+    assert pr == {"number": 50} and "0.2.2" in said
+    opened = gh.sent("POST", f"{BASE}/pulls")[0]
+    assert opened["title"] == "chore(release): 0.2.2" and opened["head"] == "pilotfish/release"
+    assert "Fixed the thing. ([#12](https://github.com/o/r/issues/12))" in opened["body"]
+    origin = checkout.parent / "origin.git"
+    show = lambda path: git(origin, "show", f"pilotfish/release:{path}")  # noqa: E731
+    assert 'version = "0.2.2"' in show("pyproject.toml")
+    assert '__version__ = "0.2.2"' in show("src/glowfin/__init__.py")
+    assert "## [0.2.2]\n\n### Fixed\n\n- Fixed the thing." in show("CHANGELOG.md")
+    files = git(origin, "ls-tree", "--name-only", "pilotfish/release", "changelog.d/")
+    assert files == "changelog.d/README.md"
+    message = git(origin, "log", "-1", "--format=%an%n%B", "pilotfish/release")
+    assert message.startswith(BOT) and releases.GENERATED in message
+
+
+def test_a_hand_edited_release_pull_request_is_left_alone(checkout: Path) -> None:
+    gh = release_gh()
+    gh.on("GET", f"{BASE}/pulls", [{"number": 50, "head": {"sha": "f00"}}])
+    gh.on("GET", f"{BASE}/commits/f00", {"commit": {"message": "Reword the notes"}})
+    pr, said = releases.sync_release_pr(make_ctx(gh, root=checkout))
+    assert "hand edits" in said and not gh.sent("PATCH", f"{BASE}/pulls/50")
+    assert releases.HAND_EDITED_MARKER in gh.sent("POST", f"{BASE}/issues/50/comments")[0]["body"]
+
+
+def test_with_nothing_to_release_the_pull_request_is_closed(checkout: Path) -> None:
+    (checkout / "changelog.d" / "12.fixed.md").unlink()
+    git(checkout, "commit", "--quiet", "-am", "drop")
+    git(checkout, "push", "--quiet", "origin", "HEAD:main")
+    gh = release_gh()
+    gh.on("GET", f"{BASE}/pulls", [{"number": 50, "head": {"sha": "f00"}}])
+    assert releases.sync_release_pr(make_ctx(gh, root=checkout))[0] is None
+    assert gh.sent("PATCH", f"{BASE}/pulls/50") == [{"state": "closed"}]
+
+
+def merged_release(version: str = "0.2.2") -> dict[str, Any]:
+    return {
+        "number": 50,
+        "title": f"chore(release): {version}",
+        "merged": True,
+        "merge_commit_sha": "c0ffee0",
+        "head": {"ref": "pilotfish/release", "repo": {"full_name": "o/r"}},
+    }
+
+
+def test_merging_the_release_pull_request_tags_it() -> None:
+    import base64
+
+    gh = FakeGitHub()
+    content = base64.b64encode(b'[project]\nversion = "0.2.2"\n').decode()
+    gh.on("GET", f"{BASE}/contents/pyproject.toml", {"content": content})
+    assert releases.tag_release(make_ctx(gh), merged_release()) == "Tagged v0.2.2."
+    assert gh.sent("POST", f"{BASE}/git/refs") == [{"ref": "refs/tags/v0.2.2", "sha": "c0ffee0"}]
+    assert not gh.sent("POST", f"{BASE}/actions/workflows/release.yml/dispatches")
+
+    gh = FakeGitHub()
+    gh.on("GET", f"{BASE}/contents/pyproject.toml", {"content": content})
+    releases.tag_release(make_ctx(gh, kind="actions"), merged_release())
+    assert gh.sent("POST", f"{BASE}/actions/workflows/release.yml/dispatches") == [
+        {"ref": "v0.2.2"}
+    ]
+
+    gh = FakeGitHub()
+    gh.on("GET", f"{BASE}/contents/pyproject.toml", {"content": content})
+    assert releases.tag_release(make_ctx(gh), merged_release("0.9.0")) == "Version mismatch."
+    assert not gh.sent("POST", f"{BASE}/git/refs")
+
+
+def test_other_pull_requests_are_never_tagged() -> None:
+    gh = FakeGitHub()
+    forked = merged_release()
+    forked["head"] = {"ref": "pilotfish/release", "repo": {"full_name": "eve/r"}}
+    assert releases.tag_release(make_ctx(gh), forked) == "Not a release pull request."
+    assert gh.calls == []
+
+
+def test_released_issues_hear_about_it_once() -> None:
+    import base64
+
+    gh = FakeGitHub()
+    text = releases.add_to_changelog(
+        CHANGELOG,
+        "0.2.1",
+        "0.2.2",
+        "### Fixed\n\n- A. ([#12](https://github.com/o/r/issues/12))",
+        "U",
+    )
+    gh.on(
+        "GET",
+        f"{BASE}/contents/CHANGELOG.md",
+        {"content": base64.b64encode(text.encode()).decode()},
+    )
+    assert releases.announce(make_ctx(gh), "v0.2.2") == [12]
+    gh.on("GET", f"{BASE}/issues/12/comments", [
+        {"user": {"login": BOT}, "body": "<!-- pilotfish:released v0.2.2 -->\nReleased"}
+    ])  # fmt: skip
+    assert releases.announce(make_ctx(gh), "v0.2.2") == []
+
+
+def test_backport_cherry_picks_onto_the_release_line(checkout: Path) -> None:
+    git(checkout, "push", "--quiet", "origin", "HEAD:refs/heads/release/0.2")
+    (checkout / "fix.txt").write_text("fixed\n", encoding="utf-8", newline="\n")
+    git(checkout, "add", "fix.txt")
+    git(checkout, "commit", "--quiet", "-m", "fix: the bug (#41)")
+    git(checkout, "push", "--quiet", "origin", "HEAD:main")
+    sha = git(checkout, "rev-parse", "HEAD")
+    gh = release_gh()
+    roles(gh, maint="admin")
+    gh.on("GET", f"{BASE}/pulls/41", {
+        "number": 41, "title": "fix: the bug", "merged": True, "merge_commit_sha": sha,
+        "base": {"ref": "main"},
+    })  # fmt: skip
+    gh.on("GET", f"{BASE}/git/ref/heads/release/0.2", {"object": {"sha": "x"}})
+    outcome = releases.backport(
+        make_ctx(gh, root=checkout), issue(41, pull_request={}), "maint", "0.2"
+    )
+    assert outcome.ok and "#50" in outcome.message
+    opened = gh.sent("POST", f"{BASE}/pulls")[0]
+    assert opened["base"] == "release/0.2" and opened["title"] == "[0.2] fix: the bug"
+    origin = checkout.parent / "origin.git"
+    assert git(origin, "show", "pilotfish/backport-41-to-0.2:fix.txt") == "fixed"
+    assert "cherry picked from commit" in git(
+        origin, "log", "-1", "--format=%B", "pilotfish/backport-41-to-0.2"
+    )
+
+
+def test_backport_needs_a_maintainer_a_merge_and_a_line() -> None:
+    gh = FakeGitHub()
+    roles(gh, maint="admin")
+    thread = issue(41, pull_request={})
+    assert not releases.backport(make_ctx(gh), thread, "ana", "0.2").ok
+    assert not releases.backport(make_ctx(gh), thread, "maint", "two").ok
+    gh.on("GET", f"{BASE}/pulls/41", {"merged": False})
+    assert (
+        "Merge the pull request first"
+        in releases.backport(make_ctx(gh), thread, "maint", "0.2").message
+    )
+
+
+# --- daily jobs ------------------------------------------------------------------------------------
+
+
+def stamp(days_ago: float) -> str:
+    return (NOW - timedelta(days=days_ago)).isoformat().replace("+00:00", "Z")
+
+
+def claimed(gh: FakeGitHub, timeline: list[dict[str, Any]]) -> None:
+    gh.on("GET", f"{BASE}/issues", [issue(assignees=[{"login": "ana"}], created_at=stamp(30))])
+    gh.on("GET", f"{BASE}/issues/7/timeline", timeline)
+
+
+def assigned(days: float) -> dict[str, Any]:
+    return {"event": "assigned", "assignee": {"login": "ana"}, "created_at": stamp(days)}
+
+
+def test_a_quiet_claim_gets_a_reminder_then_goes_back_to_the_pool() -> None:
+    gh = FakeGitHub()
+    claimed(gh, [assigned(8)])
+    assert daily.check_claims(make_ctx(gh)) == ["reminded ana on #7"]
+    reminder = gh.sent("POST", f"{BASE}/issues/7/comments")[0]["body"]
+    assert "@ana, how is this going" in reminder
+
+    gh = FakeGitHub()
+    note = {"event": "commented", "actor": {"login": BOT}, "body": reminder, "created_at": stamp(4)}
+    claimed(gh, [assigned(12), note])
+    assert daily.check_claims(make_ctx(gh)) == ["unassigned ana from #7"]
+    assert gh.sent("DELETE", f"{BASE}/issues/7/assignees") == [{"assignees": ["ana"]}]
+
+
+def test_an_answer_or_an_open_pull_request_keeps_the_claim() -> None:
+    gh = FakeGitHub()
+    reminder = {"event": "commented", "actor": {"login": BOT}, "created_at": stamp(4),
+                "body": "<!-- pilotfish:reminder ana -->"}  # fmt: skip
+    answer = {"event": "commented", "actor": {"login": "ana"}, "created_at": stamp(3)}
+    claimed(gh, [assigned(12), reminder, answer])
+    assert daily.check_claims(make_ctx(gh)) == []
+
+    gh = FakeGitHub()
+    linked = {"event": "cross-referenced", "created_at": stamp(9), "source": {"issue": {
+        "number": 40, "state": "open", "pull_request": {}, "user": {"login": "ana"}}}}  # fmt: skip
+    claimed(gh, [assigned(20), linked])
+    assert daily.check_claims(make_ctx(gh)) == []
+
+
+def test_needs_info_issues_close_after_two_weeks_of_silence() -> None:
+    gh = FakeGitHub()
+    gh.on("GET", f"{BASE}/issues", [issue(labels=[{"name": "needs-info"}])])
+    labelled = {"event": "labeled", "label": {"name": "needs-info"}, "created_at": stamp(15)}
+    gh.on("GET", f"{BASE}/issues/7/timeline", [labelled])
+    assert daily.close_needs_info(make_ctx(gh)) == ["closed #7"]
+    assert gh.sent("PATCH", f"{BASE}/issues/7") == [
+        {"state": "closed", "state_reason": "not_planned"}
+    ]
+
+
+def test_the_dashboard_lists_what_waits_on_maintainers(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text('version = "0.2.1"\n', encoding="utf-8", newline="\n")
+    gh = FakeGitHub()
+    roles(gh, maint="admin")
+    gh.on("GET", f"{BASE}/issues", [
+        issue(7, title="Asked by a user", created_at=stamp(5)),
+        issue(8, title="Answered", created_at=stamp(5)),
+    ])  # fmt: skip
+    gh.on("GET", f"{BASE}/issues/8/comments", [
+        {"user": {"login": "maint"}, "created_at": stamp(4), "body": "On it"}
+    ])  # fmt: skip
+    gh.on("GET", f"{BASE}/pulls", [])
+    gh.on("POST", f"{BASE}/issues", {"number": 60})
+    assert daily.update_dashboard(make_ctx(gh, root=tmp_path)) == "Opened the dashboard, #60."
+    body = gh.sent("POST", f"{BASE}/issues")[0]["body"]
+    assert "| Issue #7 | Asked by a user | `reporter`, 5 days ago |" in body
+    assert "#8" not in body and "current version is 0.2.1" in body
+
+
+def test_missing_rule_labels_are_created() -> None:
+    gh = FakeGitHub()
+    gh.on("GET", f"{BASE}/labels/needs-info", {"name": "needs-info"})
+    daily.ensure_labels(make_ctx(gh))
+    made = [body["name"] for body in gh.sent("POST", f"{BASE}/labels")]
+    assert made == ["no-issue", "skip-changelog", "needs-decision"]

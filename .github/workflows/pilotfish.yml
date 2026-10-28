@@ -1,0 +1,160 @@
+name: Pilotfish
+
+# Pilotfish looks after this repository (.github/pilotfish, settings in .github/pilotfish.toml):
+# commands in comments (/assign, /label, /retest, /backport, /release, ...), the pull request
+# check, the release pull request and its tag, "Released in" comments and daily housekeeping. The
+# "glowfin bot" job runs the product's own /glowfin bot (bot/action.yml) on this repository.
+#
+# Every job runs the code on main, never a pull request's: pull_request_target and issue_comment
+# use this file as it is on main, and each checkout below is main. Pilotfish acts as the
+# Pilotfish GitHub App when the PILOTFISH_CLIENT_ID and PILOTFISH_PRIVATE_KEY secrets are set,
+# else as github-actions[bot] (whose tags and pull requests start no workflows, so it then starts
+# the release workflow itself).
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize, ready_for_review, labeled, unlabeled, closed]
+  issue_comment:
+    types: [created]
+  issues:
+    types: [assigned]
+  push:
+    branches: [main, "release/**"]
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  schedule:
+    - cron: "23 3 * * *" # daily housekeeping, 08:53 in India
+  workflow_dispatch:
+    inputs:
+      task:
+        description: What to run now
+        type: choice
+        options: [daily, release]
+        default: daily
+
+permissions:
+  contents: write # push release and backport branches, tag releases
+  issues: write
+  pull-requests: write
+  actions: write # rerun failed jobs, start the release workflow
+  checks: read
+
+env:
+  HAS_APP: ${{ secrets.PILOTFISH_CLIENT_ID != '' }}
+
+jobs:
+  pull-request:
+    name: pull request
+    # Labels Pilotfish sets itself (area, size, ai-assisted) don't rerun the check.
+    if: >-
+      github.event_name == 'pull_request_target' && github.event.action != 'closed'
+      && github.event.pull_request.user.type != 'Bot'
+      && ((github.event.action != 'labeled' && github.event.action != 'unlabeled')
+        || contains(fromJSON('["skip-changelog", "no-issue"]'), github.event.label.name))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: pilotfish-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - name: Get the Pilotfish token
+        id: app
+        if: env.HAS_APP == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.PILOTFISH_CLIENT_ID }}
+          private-key: ${{ secrets.PILOTFISH_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - name: Check the pull request
+        run: python3 -m pilotfish
+        env:
+          PYTHONPATH: .github/pilotfish
+          PILOTFISH_TASK: pull-request
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          PILOTFISH_LOGIN: ${{ steps.app.outputs.app-slug && format('{0}[bot]', steps.app.outputs.app-slug) || 'github-actions[bot]' }}
+          PILOTFISH_TOKEN_KIND: ${{ steps.app.outputs.token && 'app' || 'actions' }}
+
+  bot:
+    name: bot
+    # Comments start a runner only if a line starts with "/" (a command) or the issue's author
+    # answers a needs-info question.
+    if: >-
+      (github.event_name == 'issue_comment' && github.event.comment.user.type != 'Bot'
+        && (startsWith(github.event.comment.body, '/')
+          || contains(github.event.comment.body, format('{0}/', fromJSON('"\n"')))
+          || (contains(github.event.issue.labels.*.name, 'needs-info')
+            && github.event.comment.user.login == github.event.issue.user.login)))
+      || (github.event_name == 'pull_request_target' && github.event.action == 'closed'
+        && github.event.pull_request.merged
+        && startsWith(github.event.pull_request.head.ref, 'pilotfish/release'))
+      || github.event_name == 'push'
+      || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+      || github.event_name == 'schedule'
+      || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Pushes to one branch rebuild its release pull request: only the latest needs to finish.
+    concurrency:
+      group: ${{ github.event_name == 'push' && format('pilotfish-release-{0}', github.ref_name) || format('pilotfish-{0}', github.run_id) }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
+    steps:
+      - name: Get the Pilotfish token
+        id: app
+        if: env.HAS_APP == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.PILOTFISH_CLIENT_ID }}
+          private-key: ${{ secrets.PILOTFISH_PRIVATE_KEY }}
+
+      # Full history and a token git can push with: release and backport branches are made here.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token || github.token }}
+
+      - name: Run Pilotfish
+        run: python3 -m pilotfish
+        env:
+          PYTHONPATH: .github/pilotfish
+          PILOTFISH_TASK: bot
+          PILOTFISH_DISPATCH: ${{ inputs.task }}
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          PILOTFISH_LOGIN: ${{ steps.app.outputs.app-slug && format('{0}[bot]', steps.app.outputs.app-slug) || 'github-actions[bot]' }}
+          PILOTFISH_TOKEN_KIND: ${{ steps.app.outputs.token && 'app' || 'actions' }}
+
+  glowfin:
+    name: glowfin bot
+    # /glowfin commands, and "where to start" when an issue is assigned to a contributor.
+    if: >-
+      (github.event_name == 'issue_comment' && github.event.comment.user.type != 'Bot'
+        && contains(github.event.comment.body, '/glowfin'))
+      || (github.event_name == 'issues' && github.event.action == 'assigned')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Get the Pilotfish token
+        id: app
+        if: env.HAS_APP == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.PILOTFISH_CLIENT_ID }}
+          private-key: ${{ secrets.PILOTFISH_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - uses: ./bot
+        with:
+          token: ${{ steps.app.outputs.token || github.token }}
+          locate-on-assign: "true"
+          llm-api-key: ${{ secrets.GROQ_API_KEY }}

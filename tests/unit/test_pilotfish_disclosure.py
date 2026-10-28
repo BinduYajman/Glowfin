@@ -1,8 +1,7 @@
-"""The pull request "AI use" check (.github/scripts/ai_disclosure.py)."""
+"""The "AI use" part of Pilotfish's pull request check (.github/pilotfish/pilotfish/disclosure.py)."""
 
 from __future__ import annotations
 
-import importlib.util
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -10,19 +9,15 @@ from types import ModuleType
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / ".github" / "pilotfish"))
 TEMPLATE = (ROOT / ".github" / "PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
 
 
 @pytest.fixture(scope="module")
 def check() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(
-        "ai_disclosure", ROOT / ".github" / "scripts" / "ai_disclosure.py"
-    )
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["ai_disclosure"] = module  # dataclasses look their module up by name
-    spec.loader.exec_module(module)
-    return module
+    from pilotfish import disclosure
+
+    return disclosure
 
 
 def fill(no_ai: bool = False, used_ai: bool = False, read: bool = False, tools: str = "") -> str:
@@ -87,7 +82,10 @@ def test_ai_marks_label_even_when_no_ai_is_ticked(check: ModuleType) -> None:
     ]
     verdict = check.decide(check.parse_disclosure(fill(no_ai=True, read=True)), marks)
     assert verdict.label and "says no AI tools were used" in verdict.problems[0]
-    assert "Signs of an AI tool found" in check.comment_body(verdict)
+    from pilotfish.pulls import Report, comment_text
+
+    report = Report(problems=verdict.problems, evidence=verdict.evidence)
+    assert "Signs of an AI tool in the commits" in comment_text(report)
 
 
 @pytest.mark.parametrize(
@@ -115,5 +113,6 @@ def test_human_coauthors_and_ordinary_names_are_not_ai_marks(check: ModuleType) 
 
 
 def test_comment_is_short_when_everything_is_filled_in(check: ModuleType) -> None:
-    body = check.comment_body(check.Verdict(label=True))
-    assert body.startswith(check.COMMENT_MARKER) and "complete" in body
+    from pilotfish.pulls import Report, comment_text
+
+    assert "in order" in comment_text(Report())

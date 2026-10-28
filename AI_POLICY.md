@@ -53,9 +53,9 @@ for itself, replace it with `Assisted-by`.
 
 ## What happens when the rules aren't followed
 
-- If the "AI use" section is missing or doesn't match the commits, the **AI use disclosed**
-  check fails and a comment explains what to fix. It runs again when you edit the description or
-  push.
+- If the "AI use" section is missing or doesn't match the commits, the **Pilotfish / pull
+  request** check fails and its comment explains what to fix. It runs again when you edit the
+  description or push.
 - If AI use comes to light that wasn't disclosed, or the author can't explain their change, the
   pull request is closed.
 - Repeatedly breaking these rules can get you blocked from the repository, as described in the

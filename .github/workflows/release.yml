@@ -3,6 +3,9 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Pilotfish tags a release when its release pull request is merged. Tags made with the
+  # workflow's own token start no workflows, so it then starts this one on the tag instead.
+  workflow_dispatch:
 
 permissions:
   contents: write # create the GitHub Release
@@ -57,8 +60,15 @@ jobs:
       - name: Publish to PyPI
         run: uv publish --trusted-publishing always
 
+      # The release's changelog section first, then GitHub's list of merged pull requests.
+      - name: Write the release notes
+        run: python3 -m pilotfish notes "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
+        env:
+          PYTHONPATH: .github/pilotfish
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
+          body_path: ${{ runner.temp }}/notes.md
           generate_release_notes: true
           files: dist/*

@@ -1,0 +1,60 @@
+# Settings for Pilotfish, the bot that looks after this repository (.github/pilotfish).
+# It reads this file from the default branch only. Every key is optional; the defaults are in
+# .github/pilotfish/pilotfish/config.py.
+
+# People without write access who may still label, close and assign others.
+triagers = []
+
+# Labels anyone may add or remove with /label and /remove-label.
+open_labels = ["question"]
+
+[assign]
+max_open = 2                               # open issues one contributor may hold at once
+first_timer_labels = ["good first issue"]  # kept for people with no merged pull request yet
+first_timer_max_open = 1
+unclaimable_labels = ["needs-decision"]    # the approach isn't agreed yet
+remind_after_days = 7                      # no update for this long: a friendly reminder
+unassign_after_days = 10                   # and then the issue goes back to the pool
+
+[pulls]
+require_issue = true             # contributors' pull requests say which issue they fix
+no_issue_label = "no-issue"
+skip_changelog_label = "skip-changelog"
+changelog_types = ["feat", "fix", "perf"]
+size_ignore = [
+  "uv.lock",
+  "frontend/package-lock.json",
+  "website/package-lock.json",
+  "website/src/content/docs/docs/reference/",
+  "website/src/content/docs/docs/project/changelog.md",
+  "website/src/content/docs/docs/project/contributing.md",
+  "website/src/content/docs/docs/project/security.md",
+]
+
+[pulls.areas]
+"area/indexing" = ["src/glowfin/ingestion/", "src/glowfin/storage/"]
+"area/search" = ["src/glowfin/retrieval/"]
+"area/answers" = ["src/glowfin/generation/", "src/glowfin/api/"]
+"area/drift" = ["src/glowfin/drift/"]
+"area/explore" = ["src/glowfin/explore/"]
+"area/cli" = ["src/glowfin/cli/"]
+"area/mcp" = ["src/glowfin/mcp/"]
+"area/models" = ["src/glowfin/models/"]
+"area/github-bot" = ["src/glowfin/bot.py", "bot/"]
+"area/web-app" = ["frontend/"]
+"area/website" = ["website/", "docs/"]
+"area/ci" = [".github/", "scripts/"]
+
+[issues]
+needs_info_label = "needs-info"
+close_needs_info_after_days = 14
+
+[releases]
+fragments = "changelog.d"
+changelog = "CHANGELOG.md"
+branch = "pilotfish/release"
+workflow = "release.yml"
+
+[dashboard]
+title = "Maintainer dashboard"
+waiting_after_days = 2
