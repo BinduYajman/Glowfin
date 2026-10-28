@@ -214,8 +214,8 @@ def welcome_text(ctx: Context, author: str) -> str:
     url = ctx.repo_url
     return (
         f"Welcome, @{author}, and thanks for your first pull request to Glowfin! A maintainer "
-        "will review it within a few working days. Meanwhile the checks below say if anything "
-        f"needs changing. The [contributing guide]({url}/blob/main/CONTRIBUTING.md) has the "
+        "will review it within a few working days, and start the tests (CI) once they've looked "
+        "at the changes. Meanwhile the check below says if anything needs changing. The [contributing guide]({url}/blob/main/CONTRIBUTING.md) has the "
         f"details, and the [AI policy]({url}/blob/main/AI_POLICY.md) covers AI tools. Comment "
         "`/help` for the commands you can use."
     )
@@ -276,6 +276,38 @@ def _pull(ctx: Context, thread: dict[str, Any]) -> dict[str, Any] | None:
     if "pull_request" not in thread:
         return None
     return dict(ctx.gh.get(f"{ctx.gh.base}/pulls/{thread['number']}"))
+
+
+def test(ctx: Context, thread: dict[str, Any], actor: str, args: str) -> Outcome:
+    """Run CI on a contributor's pull request: GitHub holds the runs of pull requests from
+    outside contributors until a maintainer approves them, and this approves those waiting on
+    the latest commit. Each new commit waits again, so new code is always looked at first."""
+    pr = _pull(ctx, thread)
+    if pr is None:
+        return fail("`/test` works on pull requests.")
+    if not ctx.is_maintainer(actor):
+        return fail("Only maintainers can start the tests, once they've looked at the changes.")
+    if pr.get("state") != "open":
+        return fail("This pull request isn't open.")
+    sha = str(pr["head"]["sha"])
+    runs = ctx.gh.paginate(f"{ctx.gh.base}/actions/runs", key="workflow_runs", head_sha=sha)
+    waiting = [
+        run
+        for run in runs
+        if "action_required" in (run.get("status"), run.get("conclusion"))
+        and run.get("event") == "pull_request"
+    ]
+    if not waiting:
+        if any(run.get("event") == "pull_request" for run in runs):
+            return Outcome(message=f"The tests on {sha[:7]} have started already.")
+        return fail(
+            f"Nothing is waiting to run on {sha[:7]} yet. If it was pushed a moment ago, try "
+            "again in a minute."
+        )
+    for run in waiting:
+        ctx.gh.post(f"{ctx.gh.base}/actions/runs/{run['id']}/approve", None)
+    names = ", ".join(sorted({f"`{run.get('name')}`" for run in waiting}))
+    return Outcome(message=f"Running {names} on {sha[:7]}. New commits need another `/test`.")
 
 
 def retest(ctx: Context, thread: dict[str, Any], actor: str, args: str) -> Outcome:

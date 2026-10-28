@@ -41,6 +41,7 @@ HANDLERS: dict[str, Handler] = {
     "help": issues.help_command,
     "retest": pulls.retest,
     "update": pulls.update,
+    "test": pulls.test,
     "lgtm": review.lgtm,
     "approve": review.approve,
     "hold": review.hold,

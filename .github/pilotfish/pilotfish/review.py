@@ -150,6 +150,8 @@ def checks(
         if name not in latest or int(run.get("id") or 0) > int(latest[name].get("id") or 0):
             latest[name] = run
     for name, run in latest.items():
+        if run.get("conclusion") == "action_required":
+            continue  # held until a maintainer's /test: it hasn't run
         seen.add(name)
         if name in ignore:
             continue
@@ -197,7 +199,11 @@ def blockers(
     if running:
         found.append("checks still running: " + ", ".join(f"`{n}`" for n in running))
     if missing:
-        found.append("checks that haven't run yet: " + ", ".join(f"`{n}`" for n in missing))
+        found.append(
+            "checks that haven't run yet: "
+            + ", ".join(f"`{n}`" for n in missing)
+            + " (a maintainer comments `/test` to run them)"
+        )
     return found
 
 

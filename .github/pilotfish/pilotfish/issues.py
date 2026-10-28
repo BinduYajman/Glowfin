@@ -239,6 +239,7 @@ _HELP = [
     ("/duplicate #12", "maintainers", "Close as a duplicate of #12"),
     ("/retest", "author", "Run the failed checks of a pull request again"),
     ("/update", "author", "Bring a pull request's branch up to date with its base"),
+    ("/test", "maintainers", "Run CI on a contributor's latest commit, after looking at it"),
     (
         "/lgtm, /lgtm cancel",
         "reviewers",

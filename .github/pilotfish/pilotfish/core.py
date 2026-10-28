@@ -15,10 +15,13 @@ MARKER = "<!-- pilotfish -->"
 WRITE_ROLES = frozenset({"admin", "maintain", "write"})
 
 COMMANDS = (
-    "assign", "unassign", "label", "remove-label", "close", "reopen", "duplicate", "retest",
-    "update", "lgtm", "approve", "hold", "unhold", "merge", "backport", "release", "help",
+    "assign", "unassign", "label", "remove-label", "close", "reopen", "duplicate", "test",
+    "retest", "update", "lgtm", "approve", "hold", "unhold", "merge", "backport", "release", "help",
 )  # fmt: skip
-ALIASES = {"claim": "assign", "unclaim": "unassign", "unlabel": "remove-label", "rerun": "retest"}
+ALIASES = {
+    "claim": "assign", "unclaim": "unassign", "unlabel": "remove-label", "rerun": "retest",
+    "ok-to-test": "test",
+}  # fmt: skip
 _COMMAND_RE = re.compile(r"^\s*/([a-z][a-z-]*)(?:[ \t]+(.*?))?\s*$")
 _FENCE_RE = re.compile(r"^\s*(```|~~~)")
 

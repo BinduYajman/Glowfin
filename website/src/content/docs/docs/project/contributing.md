@@ -53,7 +53,7 @@ Comment `/help` for every command. The main ones:
 | `/hold`, `/unhold` | the pull request's author | Stop Pilotfish merging it, or let it go ahead |
 | `/close`, `/reopen` | the author | Close or reopen your issue or pull request |
 | `/glowfin where` | anyone | Where an issue lives in the code, from Glowfin itself |
-| `/lgtm`, `/approve`, `/merge` | reviewers, maintainers | Review and merge (see below) |
+| `/test`, `/lgtm`, `/approve`, `/merge` | maintainers | Run CI, review and merge (see below) |
 | `/label`, `/duplicate #12`, `/backport 0.2`, `/release` | maintainers | Triage and releases |
 
 ## Development setup
@@ -168,6 +168,10 @@ It also labels the pull request by area and size.
 
 ## Review and merging
 
+CI doesn't start by itself on pull requests from contributors: a maintainer looks at the
+changes first and comments **`/test`** to run it. Each new push waits for another `/test`.
+Maintainers' own pull requests run CI straight away.
+
 Pilotfish squash-merges a pull request once it has:
 
 1. **`/lgtm`** ("looks good to me") from someone other than its author: a maintainer or one of
@@ -177,7 +181,7 @@ Pilotfish squash-merges a pull request once it has:
 3. no **`/hold`**, and every check passing.
 
 One of each is enough. A maintainer reviewing someone else's pull request can comment `/merge`,
-which gives both at once. The **Pilotfish / review** status on the pull request shows what's
+which gives both at once; `/test` and `/merge` in one comment run CI and merge when it passes. The **Pilotfish / review** status on the pull request shows what's
 still missing.
 
 ## Pull request checklist

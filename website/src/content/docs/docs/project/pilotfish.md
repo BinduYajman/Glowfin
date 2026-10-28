@@ -29,6 +29,7 @@ Write a command on a line of its own in an issue or pull request comment. Pilotf
 | `/duplicate #12` | maintainers | Close as a duplicate of #12 |
 | `/retest` | the author, maintainers | Run a pull request's failed checks again |
 | `/update` | the author, maintainers | Bring a pull request's branch up to date with its base |
+| `/test` (or `/ok-to-test`) | maintainers | Run CI on a contributor's latest commit ([Tests](#tests)) |
 | `/lgtm`, `/lgtm cancel` | maintainers and reviewers, not the author | The code looks right ([Review and merging](#review-and-merging)) |
 | `/approve`, `/approve cancel` | maintainers | The change is wanted |
 | `/hold`, `/unhold` | the author, maintainers, reviewers | Stop Pilotfish merging, or let it go ahead |
@@ -79,6 +80,17 @@ changed lines outside lock files and generated pages: `size/XS` under 10, `size/
 `size/M` under 200, `size/L` under 500 and `size/XL` above. A first pull request to Glowfin gets
 a welcome with what to expect.
 
+## Tests
+
+CI doesn't start by itself on pull requests from people outside the organisation: GitHub holds
+the runs (the repository's Actions setting "Require approval for all external contributors")
+until a maintainer has looked at the changes and comments **`/test`**, which approves them. The
+runs are ordinary pull request runs: the contributor's code gets a read-only token and no
+secrets. Each new push is held again, so new code is always looked at before it runs. Pull
+requests from maintainers, and from Dependabot and Pilotfish, run CI straight away.
+
+`/retest` reruns checks that failed on code that already ran; it needs no new `/test`.
+
 ## Review and merging
 
 Two different yeses, as in Kubernetes:
@@ -95,7 +107,8 @@ has passed (including the ones under `[review] required_checks`, so it can't mer
 started). If the checks are still running, it merges when they finish.
 
 A maintainer reviewing someone else's pull request can comment **`/merge`**: that's `/lgtm` and
-`/approve` at once. A maintainer's own pull request still needs a `/lgtm` from someone else.
+`/approve` at once. CI that hasn't run blocks the merge, so for a contributor's pull request the
+usual comment is `/test` and `/merge` on two lines: CI runs, and Pilotfish merges when it passes. A maintainer's own pull request still needs a `/lgtm` from someone else.
 
 The **Pilotfish / review** status shows what's missing ("Waiting for /lgtm and /approve"). With
 that status required by the branch rules, the merge button stays locked until the review is

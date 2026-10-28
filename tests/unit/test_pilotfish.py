@@ -451,6 +451,41 @@ def test_retest_reruns_the_latest_failed_run_of_each_workflow() -> None:
     assert not pulls.retest(make_ctx(gh), issue(40, pull_request={}), "stranger", "").ok
 
 
+def test_test_runs_ci_held_for_an_outside_contributor() -> None:
+    gh = FakeGitHub()
+    gh.on("GET", f"{BASE}/pulls/40", pull(state="open"))
+    roles(gh, maint="write", ana="read")
+    runs = [
+        {"id": 5, "name": "CI", "event": "pull_request", "status": "completed",
+         "conclusion": "action_required"},
+        {"id": 4, "name": "Pilotfish", "event": "pull_request_target", "status": "completed",
+         "conclusion": "success"},
+    ]  # fmt: skip
+    gh.on("GET", f"{BASE}/actions/runs", {"workflow_runs": runs})
+    thread = issue(40, pull_request={})
+    assert not pulls.test(make_ctx(gh), thread, "ana", "").ok  # not the author's call
+    outcome = pulls.test(make_ctx(gh), thread, "maint", "")
+    assert outcome.ok and "`CI`" in outcome.message and "another `/test`" in outcome.message
+    assert [c[1] for c in gh.calls if c[0] == "POST"] == [f"{BASE}/actions/runs/5/approve"]
+    runs[0]["conclusion"], runs[0]["status"] = None, "in_progress"
+    assert "started already" in pulls.test(make_ctx(gh), thread, "maint", "").message
+    gh.on("GET", f"{BASE}/actions/runs", {"workflow_runs": runs[1:]})
+    assert not pulls.test(make_ctx(gh), thread, "maint", "").ok  # nothing there yet
+    assert parse_commands("/ok-to-test")[0].name == "test"
+
+
+def test_held_ci_blocks_the_merge_and_says_to_test() -> None:
+    gh = ReviewHub()
+    gh.runs.append({"id": 7, "name": "Python tests (ubuntu-latest, py3.12)",
+                    "status": "completed", "conclusion": "action_required"})  # fmt: skip
+    config = Config()
+    config.review.required_checks = ["Python tests (ubuntu-latest, py3.12)"]
+    review.lgtm(make_ctx(gh, config=config), PR_THREAD, "other", "")
+    outcome = review.approve(make_ctx(gh, config=config), PR_THREAD, "maint", "")
+    assert "haven't run yet" in outcome.message and "`/test`" in outcome.message
+    assert gh.merged() == []
+
+
 # --- releases ----------------------------------------------------------------------------------------
 
 
