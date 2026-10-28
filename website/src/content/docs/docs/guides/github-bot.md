@@ -47,7 +47,7 @@ jobs:
       group: glowfin-bot-${{ github.event.issue.number || github.event.discussion.number }}
     steps:
       - uses: actions/checkout@v7
-      - uses: sumanthd032/Glowfin/bot@main
+      - uses: glowfin-dev/Glowfin/bot@main
         with:
           llm-backend: groq
           llm-api-key: ${{ secrets.GROQ_API_KEY }}
@@ -77,7 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: sumanthd032/Glowfin/bot@main
+      - uses: glowfin-dev/Glowfin/bot@main
         with:
           auto-locate: "true"
 ```

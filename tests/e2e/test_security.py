@@ -143,7 +143,7 @@ async def test_unsafe_clone_urls_are_refused_before_git_runs(tmp_path: Path) -> 
 @pytest.mark.parametrize(
     ("url", "allowed"),
     [
-        ("https://github.com/sumanthd032/glowfin.git", True),
+        ("https://github.com/glowfin-dev/glowfin.git", True),
         ("https://git.example.com:8443/group/sub/repo", True),
         ("git@github.com:owner/repo.git", True),
         ("ssh://git@github.com/owner/repo.git", True),

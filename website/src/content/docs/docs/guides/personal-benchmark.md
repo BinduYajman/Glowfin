@@ -109,7 +109,7 @@ glowfin eval --export my-project.json
 
 This writes your answers rated up as a retrieval benchmark suite, in the format of Glowfin's
 own benchmark in
-[`tests/eval/cases/`](https://github.com/sumanthd032/Glowfin/blob/main/tests/eval/cases): the
+[`tests/eval/cases/`](https://github.com/glowfin-dev/Glowfin/blob/main/tests/eval/cases): the
 repository's `origin` URL (or its folder, without one) and indexed commit, then each question
 with the files and lines it cited. Answers whose cited code is gone are left out.
 

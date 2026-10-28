@@ -172,7 +172,7 @@ else can reach it. See
 ### How do I report a security problem?
 
 Report it privately through GitHub's
-[private vulnerability reporting](https://github.com/sumanthd032/Glowfin/security/advisories/new),
+[private vulnerability reporting](https://github.com/glowfin-dev/Glowfin/security/advisories/new),
 not in a public issue. Include the Glowfin version (`pip show glowfin`), how you run it, the steps
 to reproduce it and the impact you expect. You get an acknowledgement within 3 working days and an
 initial assessment within 7. See the [Security policy](/docs/project/security/).

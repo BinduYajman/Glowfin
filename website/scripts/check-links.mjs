@@ -6,7 +6,7 @@ import { join, relative } from 'node:path';
 
 const root = process.argv[2] ?? 'dist';
 const base = process.env.BASE_PATH ?? '/Glowfin/';
-const site = process.env.SITE_URL ?? 'https://sumanthd032.github.io';
+const site = process.env.SITE_URL ?? 'https://glowfin-dev.github.io';
 
 function* pages(dir) {
 	for (const name of readdirSync(dir)) {

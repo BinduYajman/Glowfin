@@ -6,7 +6,7 @@ sidebar:
 ---
 
 Every number on this page was measured by the Glowfin project with the scripts in
-[`tests/eval/`](https://github.com/sumanthd032/Glowfin/tree/main/tests/eval), and every
+[`tests/eval/`](https://github.com/glowfin-dev/Glowfin/tree/main/tests/eval), and every
 benchmark can be rerun with the [commands below](#rerun-them). Where a public benchmark exists,
 Glowfin is measured on it; the others use real open-source projects. All runs use Glowfin's
 default settings, on an AMD Ryzen 7 7735HS laptop (16 threads, 12 GB of memory) with no GPU.

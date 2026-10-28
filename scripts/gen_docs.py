@@ -22,7 +22,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "website" / "src" / "content" / "docs" / "docs"
-REPO = "https://github.com/sumanthd032/Glowfin"
+REPO = "https://github.com/glowfin-dev/Glowfin"
 REGION_RE = re.compile(
     r"(<!-- generated:(?P<name>[\w-]+) -->\n)(?P<body>.*?)(<!-- /generated -->)", re.S
 )

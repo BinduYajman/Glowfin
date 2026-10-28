@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/sumanthd032/Glowfin/main/website/src/assets/glowfin.svg" alt="Glowfin logo" width="96">
+<img src="https://raw.githubusercontent.com/glowfin-dev/Glowfin/main/website/src/assets/glowfin.svg" alt="Glowfin logo" width="96">
 
 # Glowfin
 
@@ -11,19 +11,19 @@ with every sentence cited and checked against the lines it cites.
 
 [![PyPI](https://img.shields.io/pypi/v/glowfin?color=7B61FF)](https://pypi.org/project/glowfin/)
 [![Python](https://img.shields.io/pypi/pyversions/glowfin)](https://pypi.org/project/glowfin/)
-[![CI](https://img.shields.io/github/actions/workflow/status/sumanthd032/Glowfin/ci.yml?branch=main&label=CI)](https://github.com/sumanthd032/Glowfin/actions/workflows/ci.yml)
-[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](https://sumanthd032.github.io/Glowfin/docs/getting-started/installation/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/sumanthd032/Glowfin/blob/main/LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/glowfin-dev/Glowfin/ci.yml?branch=main&label=CI)](https://github.com/glowfin-dev/Glowfin/actions/workflows/ci.yml)
+[![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](https://glowfin-dev.github.io/Glowfin/docs/getting-started/installation/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/glowfin-dev/Glowfin/blob/main/LICENSE)
 
-[Website](https://sumanthd032.github.io/Glowfin/) ·
-[Documentation](https://sumanthd032.github.io/Glowfin/docs/) ·
-[Quickstart](https://sumanthd032.github.io/Glowfin/docs/getting-started/quickstart/) ·
-[Changelog](https://github.com/sumanthd032/Glowfin/blob/main/CHANGELOG.md) ·
-[Contributing](https://github.com/sumanthd032/Glowfin/blob/main/CONTRIBUTING.md)
+[Website](https://glowfin-dev.github.io/Glowfin/) ·
+[Documentation](https://glowfin-dev.github.io/Glowfin/docs/) ·
+[Quickstart](https://glowfin-dev.github.io/Glowfin/docs/getting-started/quickstart/) ·
+[Changelog](https://github.com/glowfin-dev/Glowfin/blob/main/CHANGELOG.md) ·
+[Contributing](https://github.com/glowfin-dev/Glowfin/blob/main/CONTRIBUTING.md)
 
 <br>
 
-<img src="https://raw.githubusercontent.com/sumanthd032/Glowfin/main/website/public/screenshots/brief.png" alt="A Glowfin answer in the web app about how the flask command finds an application: each numbered claim sits beside the lines of Flask's code it cites, labelled verified or partly supported" width="100%">
+<img src="https://raw.githubusercontent.com/glowfin-dev/Glowfin/main/website/public/screenshots/brief.png" alt="A Glowfin answer in the web app about how the flask command finds an application: each numbered claim sits beside the lines of Flask's code it cites, labelled verified or partly supported" width="100%">
 
 <sub>A real answer about <a href="https://github.com/pallets/flask">Flask</a>, unedited. Each claim sits beside the code it comes from, and Glowfin says how well that code supports it.</sub>
 
@@ -61,13 +61,13 @@ glowfin index
 glowfin ask "How does the flask command find the application to run?"
 ```
 
-<img src="https://raw.githubusercontent.com/sumanthd032/Glowfin/main/website/public/screenshots/ask.svg" alt="Terminal output of glowfin ask: a four-sentence answer with a file and line range after each sentence, a note that 3 of 4 sentences are verified, the one weak sentence, and the list of cited code" width="100%">
+<img src="https://raw.githubusercontent.com/glowfin-dev/Glowfin/main/website/public/screenshots/ask.svg" alt="Terminal output of glowfin ask: a four-sentence answer with a file and line range after each sentence, a note that 3 of 4 sentences are verified, the one weak sentence, and the list of cited code" width="100%">
 
 You can also install with `uv tool install glowfin` or `pip install glowfin`. Next, try
 `glowfin chat` for follow-up questions, or `glowfin serve` for the web app at
 `http://localhost:8000`. Groq is the default provider; Anthropic, OpenAI, Ollama and any
 OpenAI-compatible server (Gemini, OpenRouter, LM Studio, vLLM) work as well. See
-[Choosing a language model](https://sumanthd032.github.io/Glowfin/docs/getting-started/models/).
+[Choosing a language model](https://glowfin-dev.github.io/Glowfin/docs/getting-started/models/).
 
 ## What you can do
 
@@ -83,10 +83,10 @@ OpenAI-compatible server (Gemini, OpenRouter, LM Studio, vLLM) work as well. See
 | **Ask about any version** | `glowfin index --ref v2.0.0` indexes a tag, branch or commit next to your working copy. |
 | **Work from your agent** | `glowfin mcp` gives Claude Code, Cursor, VS Code and other MCP clients the same search, lookups, checked answers and fact-checks. |
 
-The [documentation](https://sumanthd032.github.io/Glowfin/docs/) covers every command, setting and
+The [documentation](https://glowfin-dev.github.io/Glowfin/docs/) covers every command, setting and
 integration, with tutorials for
-[onboarding onto a new codebase](https://sumanthd032.github.io/Glowfin/docs/tutorials/onboarding/)
-and [running fully offline](https://sumanthd032.github.io/Glowfin/docs/tutorials/offline/).
+[onboarding onto a new codebase](https://glowfin-dev.github.io/Glowfin/docs/tutorials/onboarding/)
+and [running fully offline](https://glowfin-dev.github.io/Glowfin/docs/tutorials/offline/).
 
 ## How it works
 
@@ -108,7 +108,7 @@ your checkout ─► index ─► search ─► language model ─► check ─�
    local checking model.
 
 Everything except the model call runs on your CPU; no GPU and no PyTorch are needed. The details are
-in [How it works](https://sumanthd032.github.io/Glowfin/docs/concepts/how-it-works/).
+in [How it works](https://glowfin-dev.github.io/Glowfin/docs/concepts/how-it-works/).
 
 ## Documentation drift in CI
 
@@ -120,13 +120,13 @@ gets one comment listing what no longer matches:
 - uses: actions/checkout@v7
   with:
     fetch-depth: 0   # the history is how renamed and removed names are recognised
-- uses: sumanthd032/Glowfin@main
+- uses: glowfin-dev/Glowfin@main
   with:
     comment: "true"
 ```
 
 Findings can be dismissed with a reason, compared against a baseline, and exported as SARIF for code
-scanning. See [Keep docs honest in CI](https://sumanthd032.github.io/Glowfin/docs/tutorials/drift-in-ci/).
+scanning. See [Keep docs honest in CI](https://glowfin-dev.github.io/Glowfin/docs/tutorials/drift-in-ci/).
 
 ## Use it from your coding agent
 
@@ -136,14 +136,14 @@ claude mcp add glowfin -- glowfin mcp
 
 Your agent gets tools to search the code, look up definitions, read exact lines, ask checked
 questions, fact-check statements, find the code behind an issue and check the docs for drift. Setups for Cursor, VS Code and
-Claude Desktop are in [Coding agents](https://sumanthd032.github.io/Glowfin/docs/tutorials/coding-agents/).
+Claude Desktop are in [Coding agents](https://glowfin-dev.github.io/Glowfin/docs/tutorials/coding-agents/).
 
 ## Supported languages and platforms
 
 **Code:** Python, Go, JavaScript, TypeScript, Rust, C, C++, Java, Ruby, PHP, C#, Kotlin, Swift, Bash
 and SQL, split by syntax tree. **Docs and config:** Markdown, reStructuredText, TOML, YAML, JSON,
 INI, makefiles and Jupyter notebooks. See
-[Supported languages](https://sumanthd032.github.io/Glowfin/docs/reference/languages/).
+[Supported languages](https://glowfin-dev.github.io/Glowfin/docs/reference/languages/).
 
 **Platforms:** Linux (x86-64 and ARM64), macOS on Apple Silicon and 64-bit Windows, with Python 3.11
 or newer. CI runs the full test suite on all three.
@@ -153,23 +153,23 @@ or newer. CI runs the full test suite on all three.
 Indexes, search, reranking and the checks on every answer run locally, and everything is stored in
 `~/.glowfin`. Only the language model call leaves your machine: it carries the code excerpts
 Glowfin picked for the question, with secrets masked. Glowfin has no telemetry. See
-[Privacy](https://sumanthd032.github.io/Glowfin/docs/concepts/privacy/).
+[Privacy](https://glowfin-dev.github.io/Glowfin/docs/concepts/privacy/).
 
 ## Coming from RepoLens
 
 Glowfin was called **RepoLens** (`pip install repolens-rag`) before 0.2. Existing settings, ignore
 files and indexes keep working, and the `repolens` command still runs for now. See
-[Upgrading](https://sumanthd032.github.io/Glowfin/docs/guides/upgrading/).
+[Upgrading](https://glowfin-dev.github.io/Glowfin/docs/guides/upgrading/).
 
 ## Contributing
 
 Bug reports, ideas and pull requests are welcome.
-[CONTRIBUTING.md](https://github.com/sumanthd032/Glowfin/blob/main/CONTRIBUTING.md) covers the
+[CONTRIBUTING.md](https://github.com/glowfin-dev/Glowfin/blob/main/CONTRIBUTING.md) covers the
 development setup, the checks CI runs and the commit convention. Please follow the
-[Code of Conduct](https://github.com/sumanthd032/Glowfin/blob/main/CODE_OF_CONDUCT.md), and report
+[Code of Conduct](https://github.com/glowfin-dev/Glowfin/blob/main/CODE_OF_CONDUCT.md), and report
 security problems privately as
-[SECURITY.md](https://github.com/sumanthd032/Glowfin/blob/main/SECURITY.md) describes.
+[SECURITY.md](https://github.com/glowfin-dev/Glowfin/blob/main/SECURITY.md) describes.
 
 ## License
 
-[MIT](https://github.com/sumanthd032/Glowfin/blob/main/LICENSE)
+[MIT](https://github.com/glowfin-dev/Glowfin/blob/main/LICENSE)

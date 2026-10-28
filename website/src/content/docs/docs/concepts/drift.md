@@ -289,7 +289,7 @@ that need none still run and the report says why the rest didn't.
 ## How well it works
 
 Four benchmarks measure the checks. The first three are in
-[`tests/eval/`](https://github.com/sumanthd032/Glowfin/tree/main/tests/eval); the last is run by
+[`tests/eval/`](https://github.com/glowfin-dev/Glowfin/tree/main/tests/eval); the last is run by
 hand.
 
 **Real repositories, no changes.** The checks that need no LLM run on 16 well-known projects in

@@ -30,8 +30,8 @@ glowfin config set-key groq                # save an API key (asked for, never e
 `glowfin config set` checks a value against the settings schema before writing it.
 
 Commented examples of both files are in the repository:
-[`.glowfin.toml.example`](https://github.com/sumanthd032/Glowfin/blob/main/.glowfin.toml.example)
-and [`.env.example`](https://github.com/sumanthd032/Glowfin/blob/main/.env.example).
+[`.glowfin.toml.example`](https://github.com/glowfin-dev/Glowfin/blob/main/.glowfin.toml.example)
+and [`.env.example`](https://github.com/glowfin-dev/Glowfin/blob/main/.env.example).
 
 Environment variables are listed in [Environment variables](/docs/reference/environment/).
 

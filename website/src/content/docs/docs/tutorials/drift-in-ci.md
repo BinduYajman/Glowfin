@@ -116,7 +116,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the history is how renamed and removed names are recognised
-      - uses: sumanthd032/Glowfin@main
+      - uses: glowfin-dev/Glowfin@main
         with:
           comment: "true"
           baseline: .github/drift-baseline.json # only if you made one in step 2
@@ -143,7 +143,7 @@ documentation and should pass after step 2.
 
 Glowfin's own repository runs the same action on every push and pull request: see the
 `docs-drift` job in
-[ci.yml](https://github.com/sumanthd032/Glowfin/blob/main/.github/workflows/ci.yml).
+[ci.yml](https://github.com/glowfin-dev/Glowfin/blob/main/.github/workflows/ci.yml).
 
 ## Step 4: open a pull request that leaves the docs behind
 
@@ -175,7 +175,7 @@ on a line the pull request touches is posted as a suggested change, which the au
 with one click. A suggestion is posted once, not again on every push:
 
 ```yaml
-      - uses: sumanthd032/Glowfin@main
+      - uses: glowfin-dev/Glowfin@main
         with:
           comment: "true"
           suggestions: "true"
@@ -204,7 +204,7 @@ The checks so far cover names, values and links. To also check other concrete st
 Add your provider's API key as a repository secret (here `GROQ_API_KEY`), then:
 
 ```yaml
-      - uses: sumanthd032/Glowfin@main
+      - uses: glowfin-dev/Glowfin@main
         with:
           comment: "true"
           llm: "true"
@@ -246,7 +246,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the history and the tags
-      - uses: sumanthd032/Glowfin@main
+      - uses: glowfin-dev/Glowfin@main
         with:
           changed-since: previous-release
           fail-on-drift: "false"

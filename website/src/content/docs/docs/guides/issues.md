@@ -114,4 +114,4 @@ On 88 closed issues of 15 projects, the place it says to start is in a file that
 for 68% of the issues. Searching with the issue's title alone gets 53%. Treat the reading path
 as a starting point: read the places, then ask follow-up questions about them with
 `glowfin ask`. The benchmark is in
-[`tests/eval/issue_eval.py`](https://github.com/sumanthd032/Glowfin/blob/main/tests/eval/issue_eval.py).
+[`tests/eval/issue_eval.py`](https://github.com/glowfin-dev/Glowfin/blob/main/tests/eval/issue_eval.py).

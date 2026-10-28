@@ -89,7 +89,7 @@ min_confidence = "medium"
 # removed a name, a default the code sets differently.
 fail_on = "high"
 # Which documentation is checked (paths are globs). The roles are described under "Which
-# documentation is checked" in https://sumanthd032.github.io/Glowfin/docs/concepts/drift/
+# documentation is checked" in https://glowfin-dev.github.io/Glowfin/docs/concepts/drift/
 # exclude = ["docs/legacy/**"]
 # include = ["docs/proposals/accepted/**"]
 # roles = { "site/content/en/archive/**" = "versioned" }

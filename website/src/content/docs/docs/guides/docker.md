@@ -12,7 +12,7 @@ image: you build it from a clone of the repository.
 ## Start it with Docker Compose
 
 ```sh
-git clone https://github.com/sumanthd032/Glowfin.git
+git clone https://github.com/glowfin-dev/Glowfin.git
 cd Glowfin
 GROQ_API_KEY=gsk_... docker compose up
 ```
@@ -39,7 +39,7 @@ container:
 - runs `glowfin serve --host 0.0.0.0 --port 8000`.
 
 The build context leaves out `.env`, `.glowfin.toml` and other local files (see
-[`.dockerignore`](https://github.com/sumanthd032/Glowfin/blob/main/.dockerignore)), so no key
+[`.dockerignore`](https://github.com/glowfin-dev/Glowfin/blob/main/.dockerignore)), so no key
 or local setting is baked into the image.
 
 ## What the compose file sets up

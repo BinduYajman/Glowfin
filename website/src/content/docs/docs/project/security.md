@@ -3,7 +3,7 @@ title: Security policy
 description: Supported versions, how to report a vulnerability, and the threat model.
 sidebar:
   order: 80
-editUrl: https://github.com/sumanthd032/Glowfin/edit/main/SECURITY.md
+editUrl: https://github.com/glowfin-dev/Glowfin/edit/main/SECURITY.md
 ---
 
 <!-- Copied from SECURITY.md by scripts/gen_docs.py; edit that file instead. -->
@@ -23,7 +23,7 @@ latest minor version.
 **Please do not open a public issue for security problems.**
 
 Report privately through GitHub's
-[private vulnerability reporting](https://github.com/sumanthd032/Glowfin/security/advisories/new)
+[private vulnerability reporting](https://github.com/glowfin-dev/Glowfin/security/advisories/new)
 (Security tab → *Report a vulnerability*). Include:
 
 - the Glowfin version (`pip show glowfin`) and how you run it (CLI, `glowfin serve`, Docker)

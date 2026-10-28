@@ -233,8 +233,8 @@ Each rule has the default level `warning` and the properties `precision: high` a
 
 ## GitHub Action inputs and outputs
 
-The Action ([action.yml](https://github.com/sumanthd032/Glowfin/blob/main/action.yml)) is used
-as `sumanthd032/Glowfin@main`. It runs `glowfin drift` once, writing the Markdown, JSON and SARIF
+The Action ([action.yml](https://github.com/glowfin-dev/Glowfin/blob/main/action.yml)) is used
+as `glowfin-dev/Glowfin@main`. It runs `glowfin drift` once, writing the Markdown, JSON and SARIF
 reports, and then:
 
 - annotates each problem on its line (`annotations`);

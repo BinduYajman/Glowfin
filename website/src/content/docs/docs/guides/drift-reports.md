@@ -233,7 +233,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: sumanthd032/Glowfin@main
+      - uses: glowfin-dev/Glowfin@main
         with:
           fix-pr: "true"
           issue: "true"

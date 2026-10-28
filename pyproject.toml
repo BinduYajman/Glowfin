@@ -74,11 +74,11 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://sumanthd032.github.io/Glowfin/"
-Documentation = "https://sumanthd032.github.io/Glowfin/docs/"
-Repository = "https://github.com/sumanthd032/Glowfin"
-Issues = "https://github.com/sumanthd032/Glowfin/issues"
-Changelog = "https://github.com/sumanthd032/Glowfin/blob/main/CHANGELOG.md"
+Homepage = "https://glowfin-dev.github.io/Glowfin/"
+Documentation = "https://glowfin-dev.github.io/Glowfin/docs/"
+Repository = "https://github.com/glowfin-dev/Glowfin"
+Issues = "https://github.com/glowfin-dev/Glowfin/issues"
+Changelog = "https://github.com/glowfin-dev/Glowfin/blob/main/CHANGELOG.md"
 
 [project.scripts]
 glowfin = "glowfin.cli:main"

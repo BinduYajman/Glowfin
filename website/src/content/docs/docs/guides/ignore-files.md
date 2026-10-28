@@ -64,7 +64,7 @@ services/legacy-billing/
 - `!` brings back something an earlier pattern (or a built-in one) excluded.
 
 Commit the file with the repository so everyone who indexes it gets the same index. Glowfin's own
-[`.glowfinignore`](https://github.com/sumanthd032/Glowfin/blob/main/.glowfinignore) is an
+[`.glowfinignore`](https://github.com/glowfin-dev/Glowfin/blob/main/.glowfinignore) is an
 example.
 
 Ignored documentation is also left out of [drift checks](/docs/concepts/drift/). To keep a

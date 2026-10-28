@@ -215,7 +215,7 @@ still read when the new names are absent.
   ones as a retrieval benchmark suite.
 
 ### Changed
-- The documentation moved to the website, https://sumanthd032.github.io/Glowfin/docs/: tutorials,
+- The documentation moved to the website, https://glowfin-dev.github.io/Glowfin/docs/: tutorials,
   how-to guides, concepts, a reference partly generated from the code (CLI, configuration,
   environment variables, MCP tools), and the project pages, with search, light and dark themes and
   plain-text copies for language models (`llms.txt`, `llms-full.txt`, each page as Markdown). The
@@ -302,7 +302,7 @@ still read when the new names are absent.
 - The CLI showed answers with their inline citations stripped (Rich treated `[file:1-5]` as
   markup). Citations are now shown and highlighted, with a warning below `grounding_threshold`.
 - Drift detection is rebuilt (see
-  [Documentation drift](https://sumanthd032.github.io/Glowfin/docs/concepts/drift/)). Documentation is read
+  [Documentation drift](https://glowfin-dev.github.io/Glowfin/docs/concepts/drift/)). Documentation is read
   as statements without an LLM, and two checks that need no LLM, models or index run first:
   names, commands, flags, environment variables and files the docs mention that the code
   doesn't have (with "did you mean" from near matches and git's rename record), and documented
@@ -479,9 +479,9 @@ still read when the new names are absent.
   Observatory web UI (streaming chat, grounding ring, drift report).
 - CI/CD workflows, multi-stage Docker build, documentation, and an evaluation harness.
 
-[Unreleased]: https://github.com/sumanthd032/Glowfin/compare/v0.2.1...HEAD
-[0.2.1]: https://github.com/sumanthd032/Glowfin/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/sumanthd032/Glowfin/compare/v0.1.2...v0.2.0
-[0.1.2]: https://github.com/sumanthd032/Glowfin/compare/v0.1.1...v0.1.2
-[0.1.1]: https://github.com/sumanthd032/Glowfin/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/sumanthd032/Glowfin/releases/tag/v0.1.0
+[Unreleased]: https://github.com/glowfin-dev/Glowfin/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/glowfin-dev/Glowfin/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/glowfin-dev/Glowfin/compare/v0.1.2...v0.2.0
+[0.1.2]: https://github.com/glowfin-dev/Glowfin/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/glowfin-dev/Glowfin/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/glowfin-dev/Glowfin/releases/tag/v0.1.0

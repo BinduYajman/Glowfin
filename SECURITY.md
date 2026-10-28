@@ -15,7 +15,7 @@ latest minor version.
 **Please do not open a public issue for security problems.**
 
 Report privately through GitHub's
-[private vulnerability reporting](https://github.com/sumanthd032/Glowfin/security/advisories/new)
+[private vulnerability reporting](https://github.com/glowfin-dev/Glowfin/security/advisories/new)
 (Security tab → *Report a vulnerability*). Include:
 
 - the Glowfin version (`pip show glowfin`) and how you run it (CLI, `glowfin serve`, Docker)

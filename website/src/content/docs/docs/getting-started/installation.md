@@ -99,7 +99,7 @@ The repository includes a `Dockerfile` and a `docker-compose.yml` that run the w
 port 8000, reachable only from your own machine:
 
 ```sh
-git clone https://github.com/sumanthd032/Glowfin
+git clone https://github.com/glowfin-dev/Glowfin
 cd Glowfin
 GROQ_API_KEY=gsk_... docker compose up
 ```
@@ -113,7 +113,7 @@ restarts. Indexing your own folders from the container and other options are cov
 To work on Glowfin itself, clone the repository and install it with its development tools:
 
 ```sh
-git clone https://github.com/sumanthd032/Glowfin
+git clone https://github.com/glowfin-dev/Glowfin
 cd Glowfin
 uv sync --extra dev
 ./scripts/build.sh    # builds the web app (needs Node.js)

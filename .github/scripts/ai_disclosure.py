@@ -30,7 +30,7 @@ LABEL = "ai-assisted"
 LABEL_COLOUR = "7B61FF"
 LABEL_DESCRIPTION = "Made with the help of AI tools (see AI_POLICY.md)"
 COMMENT_MARKER = "<!-- glowfin-ai-disclosure -->"
-POLICY_URL = "https://github.com/sumanthd032/Glowfin/blob/main/AI_POLICY.md"
+POLICY_URL = "https://github.com/glowfin-dev/Glowfin/blob/main/AI_POLICY.md"
 
 # Bots that are not AI coding agents: their pull requests are not checked.
 SKIPPED_BOTS = frozenset(

@@ -7,13 +7,13 @@ By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Before you start
 
-- **Bugs and feature ideas:** open an [issue](https://github.com/sumanthd032/Glowfin/issues/new/choose)
+- **Bugs and feature ideas:** open an [issue](https://github.com/glowfin-dev/Glowfin/issues/new/choose)
   using one of the templates. For anything larger than a small fix, please agree on the approach
   in an issue before writing the code. It saves everyone a rewrite.
 - **Looking for something to work on?** The
-  [roadmap issue](https://github.com/sumanthd032/Glowfin/issues/35) lists the open work by size,
+  [roadmap issue](https://github.com/glowfin-dev/Glowfin/issues/35) lists the open work by size,
   and issues labelled
-  [`good first issue`](https://github.com/sumanthd032/Glowfin/labels/good%20first%20issue) are
+  [`good first issue`](https://github.com/glowfin-dev/Glowfin/labels/good%20first%20issue) are
   good entry points.
 - **Using AI tools?** They're welcome. Read the [AI policy](AI_POLICY.md): say in your pull
   request which tools you used and what they did, and read and understand every line you submit.
@@ -28,7 +28,7 @@ Node.js 22.22 or later for the web app and the website.
 
 ```bash
 # 1. Clone and enter the repo
-git clone https://github.com/sumanthd032/Glowfin.git
+git clone https://github.com/glowfin-dev/Glowfin.git
 cd Glowfin
 
 # 2. Install Python dependencies (creates a .venv automatically)
@@ -130,7 +130,7 @@ chore(scaffold): initialise monorepo structure and dependencies
 | `tests/unit`, `tests/integration`, `tests/e2e` | fast tests, pipeline tests, full-server tests |
 | `tests/eval/` | the retrieval, answer, drift and issue benchmarks |
 
-[Architecture](https://sumanthd032.github.io/Glowfin/docs/project/architecture/) explains how the
+[Architecture](https://glowfin-dev.github.io/Glowfin/docs/project/architecture/) explains how the
 pieces fit together.
 
 ## Releasing (maintainers)

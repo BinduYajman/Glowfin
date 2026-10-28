@@ -1,9 +1,9 @@
 // Where the project lives, and the site's navigation. One place, so links never disagree.
 
-export const REPO = 'https://github.com/sumanthd032/Glowfin';
+export const REPO = 'https://github.com/glowfin-dev/Glowfin';
 // GitHub Pages serves the site from /<repository>/; SITE_URL and BASE_PATH override both (a
 // custom domain is served from /).
-export const SITE = process.env.SITE_URL ?? 'https://sumanthd032.github.io';
+export const SITE = process.env.SITE_URL ?? 'https://glowfin-dev.github.io';
 export const BASE = process.env.BASE_PATH ?? '/Glowfin/';
 
 // The header's sections. `match` is the path prefix that marks one as the current section.
