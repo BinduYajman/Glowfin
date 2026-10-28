@@ -22,6 +22,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the tags, to tell whether this is the newest release
 
       - uses: actions/setup-node@v7
         with:
@@ -66,10 +68,18 @@ jobs:
         env:
           PYTHONPATH: .github/pilotfish
 
+      # A release from an older line (0.2.x after 0.3.0) or a candidate isn't the latest one.
+      - name: Decide whether it's the latest release
+        id: latest
+        run: |
+          newest=$(git tag -l 'v*' --sort=-v:refname | grep -v rc | head -1)
+          echo "value=$([ "$newest" = "$GITHUB_REF_NAME" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           body_path: ${{ runner.temp }}/notes.md
           generate_release_notes: true
           prerelease: ${{ contains(github.ref_name, 'rc') }}
+          make_latest: ${{ steps.latest.outputs.value }}
           files: dist/*
