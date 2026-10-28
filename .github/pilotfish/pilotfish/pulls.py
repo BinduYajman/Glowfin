@@ -191,7 +191,10 @@ def review(ctx: Context, pr: dict[str, Any]) -> Report:
 
 def comment_text(report: Report) -> str:
     if not report.problems:
-        return "Everything in this pull request's description and files is in order. Thanks!"
+        lines = ["Everything in this pull request's description and files is in order. Thanks!"]
+        if report.notes:  # worth saying even when nothing blocks it
+            lines += ["", *[f"Note: {note}" for note in report.notes]]
+        return "\n".join(lines)
     lines = [
         "Thanks for the pull request! Before review, please sort out:",
         "",
@@ -259,7 +262,9 @@ def run_check(ctx: Context, event: dict[str, Any]) -> int:
     if event.get("action") == "opened" and pr.get("author_association") in _FIRST_TIMERS:
         ctx.upsert_comment(int(pr["number"]), WELCOME_MARKER, welcome_text(ctx, author))
     text = comment_text(report)
-    ctx.upsert_comment(int(pr["number"]), PR_MARKER, text, create=bool(report.problems))
+    ctx.upsert_comment(
+        int(pr["number"]), PR_MARKER, text, create=bool(report.problems or report.notes)
+    )
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as handle:

@@ -89,7 +89,12 @@ def assign(ctx: Context, thread: dict[str, Any], actor: str, args: str) -> Outco
         if problem:
             return fail(problem)
     number = int(thread["number"])
-    result = ctx.gh.post(f"{ctx.gh.base}/issues/{number}/assignees", {"assignees": targets})
+    try:
+        result = ctx.gh.post(f"{ctx.gh.base}/issues/{number}/assignees", {"assignees": targets})
+    except GitHubError as exc:
+        if exc.status != 422:  # 422: GitHub refuses the name outright
+            raise
+        result = None
     now_held = {a["login"].lower() for a in (result or {}).get("assignees") or []}
     missing = [t for t in targets if t.lower() not in now_held]
     if missing:

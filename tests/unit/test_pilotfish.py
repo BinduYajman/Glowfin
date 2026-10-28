@@ -226,6 +226,9 @@ def test_an_assignment_github_refuses_is_reported() -> None:
     gh.on("POST", f"{BASE}/issues/7/assignees", {"assignees": []})
     outcome = issues.assign(make_ctx(gh), issue(), "ana", "")
     assert not outcome.ok and "didn't accept" in outcome.message
+    gh.on("POST", f"{BASE}/issues/7/assignees", GitHubError(422, "Validation Failed"))
+    outcome = issues.assign(make_ctx(gh), issue(), "ana", "")
+    assert not outcome.ok and "didn't accept" in outcome.message
 
 
 def test_pull_requests_and_closed_issues_are_not_claimable() -> None:
@@ -426,6 +429,16 @@ def test_the_check_labels_comments_and_fails_until_fixed() -> None:
     assert any("Welcome, @ana" in c for c in comments)
     assert any(pulls.PR_MARKER in c and "changelog entry" in c for c in comments)
     assert {"labels": ["size/XS"]} in gh.sent("POST", f"{BASE}/issues/40/labels")
+
+
+def test_a_passing_check_still_says_to_claim_an_unassigned_issue() -> None:
+    gh = FakeGitHub()
+    files = [{"filename": "src/a.py", "status": "modified"}, {"filename": "changelog.d/7.fixed.md"}]
+    pr_routes(gh, files, assignees=[])
+    gh.on("GET", f"{BASE}/pulls/40", pull(state="open"))  # the merge is looked at, and waits
+    assert pulls.run_check(make_ctx(gh), {"action": "opened", "pull_request": pull()}) == 0
+    [body] = [b["body"] for b in gh.sent("POST", f"{BASE}/issues/40/comments")]
+    assert "in order" in body and "Note: #7 has no assignee" in body
 
 
 def test_bot_pull_requests_are_not_checked() -> None:
