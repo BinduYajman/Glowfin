@@ -1,7 +1,8 @@
 """The ``/glowfin`` bot for GitHub issues, pull requests and discussions, run by the bot Action.
 
 Someone writes a command on a line of its own in a comment (or, for ``where``, an issue
-opens when the Action has ``auto-locate`` on):
+opens when the Action has ``auto-locate`` on, or is assigned to someone when it has
+``locate-on-assign`` on):
 
 - ``/glowfin where``: where the issue lives in the code, with the places to read in order and
   the tests that call them (no LLM);
@@ -262,10 +263,35 @@ class Target:
     discussion_node: str | None
     association: str
     command: Command | None
+    intro: str = ""  # a line before the reply
+    assignee: str = ""  # for a reply to an assignment, who was assigned
 
 
-def target_of(event_name: str, event: dict[str, Any], auto_locate: bool) -> Target | None:
+def target_of(
+    event_name: str, event: dict[str, Any], auto_locate: bool, locate_on_assign: bool = False
+) -> Target | None:
     """What an Actions event asks the bot to do, or ``None`` when it asks nothing."""
+    if event_name == "issues" and event.get("action") == "assigned":
+        issue = event.get("issue") or {}
+        person = event.get("assignee") or {}
+        owner = ((event.get("repository") or {}).get("owner") or {}).get("login")
+        if not locate_on_assign or is_bot(person) or person.get("login") == owner:
+            return None
+        if issue.get("pull_request") is not None or issue.get("state") != "open":
+            return None
+        return Target(
+            "issue",
+            int(issue["number"]),
+            str(issue.get("title") or ""),
+            str(issue.get("body") or ""),
+            None,
+            None,
+            None,
+            "AUTO",
+            Command("where", ""),
+            intro=f"A place to start for `{person.get('login')}`, who is working on this:",
+            assignee=str(person.get("login") or ""),
+        )
     if event_name == "issues" and event.get("action") == "opened":
         issue = event.get("issue") or {}
         if not auto_locate or is_bot(issue.get("user")):
@@ -314,7 +340,8 @@ async def reply_for(
     if command.verb == "help":
         return help_reply(policy)
     if command.verb == "where":  # about the text after the command, else the thread's own
-        return await where_reply(state, record, target.title, command.text or target.body)
+        reply = await where_reply(state, record, target.title, command.text or target.body)
+        return f"{target.intro}\n\n{reply}" if target.intro else reply
     if not command.text:
         return f"Write it after the command: `/glowfin {command.verb} <text>`. {MARKER}"
     if command.verb == "ask":
@@ -363,6 +390,25 @@ def _post(repo: str, target: Target, body: str) -> None:
     )
 
 
+def _skip_assignment(repo: str, target: Target) -> bool:
+    """Whether an assignment needs no "where to start": the assignee is a maintainer (anyone
+    with write access), or the bot has said where the issue lives already."""
+    try:
+        role = _gh(f"repos/{repo}/collaborators/{target.assignee}/permission") or {}
+    except RuntimeError:  # 404: not a collaborator
+        role = {}
+    if role.get("role_name") in ("admin", "maintain", "write"):
+        return True
+    try:
+        comments = _gh(f"repos/{repo}/issues/{target.number}/comments?per_page=100") or []
+    except RuntimeError:
+        return False
+    return any(
+        MARKER in str(c.get("body") or "") and "### Where to look" in str(c.get("body") or "")
+        for c in comments
+    )
+
+
 def _graphql(query: str, **variables: str) -> Any:
     return _gh("graphql", body={"query": query, "variables": variables})
 
@@ -393,6 +439,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--auto-locate", action="store_true")
     parser.add_argument(
+        "--locate-on-assign",
+        action="store_true",
+        help="reply with where to start when an issue is assigned to someone",
+    )
+    parser.add_argument(
         "--needs-index",
         action="store_true",
         help="print true if the event asks for something the bot will do, else false",
@@ -402,7 +453,9 @@ def main(argv: list[str] | None = None) -> int:
     event_name = os.environ.get("GITHUB_EVENT_NAME", "")
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     repo = os.environ["GITHUB_REPOSITORY"]
-    target = target_of(event_name, event, args.auto_locate)
+    target = target_of(event_name, event, args.auto_locate, args.locate_on_assign)
+    if target is not None and target.assignee and _skip_assignment(repo, target):
+        target = None
     command = target.command if target is not None else None
     allowed = target is not None and permitted(target, policy)
     if args.needs_index:

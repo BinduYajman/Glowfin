@@ -144,6 +144,49 @@ def test_new_issues_only_with_auto_locate() -> None:
     )
 
 
+def test_assigned_issues_get_where_to_start_only_when_asked() -> None:
+    event = {
+        "action": "assigned",
+        "issue": {"number": 3, "title": "T", "body": "B", "state": "open", "user": {"login": "x"}},
+        "assignee": {"login": "ana", "type": "User"},
+        "repository": {"owner": {"login": "owner"}},
+    }
+    assert target_of("issues", event, auto_locate=True) is None
+    target = target_of("issues", event, auto_locate=False, locate_on_assign=True)
+    assert target is not None and target.command == Command("where", "")
+    assert target.association == "AUTO" and "`ana`" in target.intro and "@ana" not in target.intro
+    assert target.assignee == "ana"
+    for change in (
+        {"assignee": {"login": "owner", "type": "User"}},
+        {"assignee": {"login": "helper[bot]", "type": "Bot"}},
+        {"issue": {**event["issue"], "state": "closed"}},
+        {"issue": {**event["issue"], "pull_request": {}}},
+    ):
+        assert target_of("issues", {**event, **change}, False, locate_on_assign=True) is None
+
+
+def test_assignments_skip_maintainers_and_issues_already_located(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = bot.Target("issue", 3, "T", "B", None, None, None, "AUTO", None, assignee="ana")
+    answers: dict[str, Any] = {}
+
+    def fake_gh(path: str, *args: str, body: Any = None) -> Any:
+        if path not in answers:
+            raise RuntimeError("HTTP 404")
+        return answers[path]
+
+    monkeypatch.setattr(bot, "_gh", fake_gh)
+    assert not bot._skip_assignment("o/r", target)  # not a collaborator, nothing posted yet
+    answers["repos/o/r/collaborators/ana/permission"] = {"role_name": "write"}
+    assert bot._skip_assignment("o/r", target)
+    answers["repos/o/r/collaborators/ana/permission"] = {"role_name": "read"}
+    answers["repos/o/r/issues/3/comments?per_page=100"] = [
+        {"body": f"### Where to look\n\nsrc/a.py {MARKER}"}
+    ]
+    assert bot._skip_assignment("o/r", target)
+
+
 def test_discussions_reply_in_the_thread() -> None:
     event = comment_event("/glowfin ask where is X?")
     event["discussion"] = event.pop("issue")

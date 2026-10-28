@@ -82,6 +82,34 @@ jobs:
           auto-locate: "true"
 ```
 
+### Say where to start when an issue is assigned
+
+To post *where to look* when an issue is assigned to a contributor (someone without write
+access), as a place to start, add the `issues` event with `assigned` and turn on
+`locate-on-assign`. The bot skips issues where it has said where to look already.
+
+```yaml
+on:
+  issues:
+    types: [assigned]
+  issue_comment:
+    types: [created]
+
+jobs:
+  bot:
+    if: github.event_name == 'issues' || contains(github.event.comment.body, '/glowfin')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: glowfin-dev/Glowfin/bot@main
+        with:
+          locate-on-assign: "true"
+```
+
+Assignments made with the workflow's own token start no workflows, so an assignment made by
+another bot reaches this one only if that bot uses a GitHub App token; pass the same kind of
+token in `token` to post as the App.
+
 ## What a reply looks like
 
 `/glowfin where` on an issue about a crash reads the issue's title, text, stack trace, the
@@ -160,6 +188,8 @@ reads the comment before installing anything.
 | `path` | `.` | Repository directory (checked out with `actions/checkout`). |
 | `where`, `ask`, `check` | `everyone`, `collaborators`, `collaborators` | Who may run each command: `everyone`, `collaborators` or `nobody`. |
 | `auto-locate` | `false` | Reply to every new issue with where it lives in the code (needs the `issues` event). |
+| `locate-on-assign` | `false` | Reply with where it lives in the code when an issue is assigned to someone without write access (needs the `issues` event with `assigned`). |
+| `token` | the workflow's token | Token to post with; a GitHub App token posts as the App. |
 | `llm-backend`, `llm-model`, `llm-base-url`, `llm-api-key` | | The LLM for `ask` and `check` (see [Configuration](/docs/reference/configuration/)). Pass the key from a secret. |
 | `version` | | Glowfin version to install from PyPI; empty uses the action's own version. |
 | `python-version` | `3.12` | Python to run Glowfin with. |

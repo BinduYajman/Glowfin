@@ -29,6 +29,16 @@ inputs:
   auto-locate:
     description: Reply to every new issue with where it lives in the code, unasked.
     default: "false"
+  locate-on-assign:
+    description: >-
+      When an issue is assigned to someone (other than the repository owner or a bot), reply
+      with where it lives in the code, unless the bot has said so on the issue already.
+    default: "false"
+  token:
+    description: >-
+      Token to post with. The default is the workflow's own token; pass a GitHub App token to
+      post as the App.
+    default: ${{ github.token }}
   llm-backend:
     description: groq, anthropic, openai, openai-compatible or ollama (empty keeps the default).
     default: ""
@@ -58,11 +68,16 @@ runs:
       shell: bash
       env:
         AUTO: ${{ inputs.auto-locate }}
+        ON_ASSIGN: ${{ inputs.locate-on-assign }}
       run: |
         # Most comments aren't for the bot: decide before installing anything.
         body=$(jq -r '.comment.body // ""' "$GITHUB_EVENT_PATH")
+        action=$(jq -r '.action // ""' "$GITHUB_EVENT_PATH")
         run=false
-        if [ "$GITHUB_EVENT_NAME" = "issues" ] && [ "$AUTO" = "true" ]; then run=true; fi
+        if [ "$GITHUB_EVENT_NAME" = "issues" ]; then
+          if [ "$action" = "opened" ] && [ "$AUTO" = "true" ]; then run=true; fi
+          if [ "$action" = "assigned" ] && [ "$ON_ASSIGN" = "true" ]; then run=true; fi
+        fi
         # dismiss, ignore and restore belong to the drift Action.
         if printf '%s\n' "$body" | grep -E '^[[:space:]]*/glowfin([[:space:]]|$)' \
           | grep -qvE '^[[:space:]]*/glowfin[[:space:]]+(dismiss|ignore|restore)([[:space:]]|$)'; then
@@ -93,13 +108,16 @@ runs:
       if: steps.gate.outputs.run == 'true'
       shell: bash
       env:
+        GH_TOKEN: ${{ inputs.token }}
         WHERE: ${{ inputs.where }}
         ASK: ${{ inputs.ask }}
         CHECK: ${{ inputs.check }}
         AUTO: ${{ inputs.auto-locate }}
+        ON_ASSIGN: ${{ inputs.locate-on-assign }}
       run: |
         args=(--where "$WHERE" --ask "$ASK" --check "$CHECK")
         if [ "$AUTO" = "true" ]; then args+=(--auto-locate); fi
+        if [ "$ON_ASSIGN" = "true" ]; then args+=(--locate-on-assign); fi
         echo "index=$("$GLOWFIN_PYTHON" -m glowfin.bot --needs-index "${args[@]}")" >> "$GITHUB_OUTPUT"
 
     - name: Restore the index and models
@@ -125,12 +143,13 @@ runs:
       if: steps.gate.outputs.run == 'true'
       shell: bash
       env:
-        GH_TOKEN: ${{ github.token }}
+        GH_TOKEN: ${{ inputs.token }}
         INPUT_PATH: ${{ inputs.path }}
         WHERE: ${{ inputs.where }}
         ASK: ${{ inputs.ask }}
         CHECK: ${{ inputs.check }}
         AUTO: ${{ inputs.auto-locate }}
+        ON_ASSIGN: ${{ inputs.locate-on-assign }}
         GLOWFIN_LLM_BACKEND: ${{ inputs.llm-backend }}
         GLOWFIN_LLM_MODEL: ${{ inputs.llm-model }}
         GLOWFIN_LLM_BASE_URL: ${{ inputs.llm-base-url }}
@@ -148,4 +167,5 @@ runs:
         fi
         args=(--path "$INPUT_PATH" --where "$WHERE" --ask "$ASK" --check "$CHECK")
         if [ "$AUTO" = "true" ]; then args+=(--auto-locate); fi
+        if [ "$ON_ASSIGN" = "true" ]; then args+=(--locate-on-assign); fi
         "$GLOWFIN_PYTHON" -m glowfin.bot "${args[@]}"
