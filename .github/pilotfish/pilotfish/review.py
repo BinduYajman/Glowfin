@@ -280,7 +280,7 @@ def _open_pull(ctx: Context, thread: dict[str, Any]) -> dict[str, Any] | Outcome
 
 def _may_review(ctx: Context, actor: str) -> bool:
     reviewers = {name.lower() for name in ctx.config.review.reviewers}
-    return ctx.can_triage(actor) or actor.lower() in reviewers
+    return ctx.is_maintainer(actor) or actor.lower() in reviewers  # triage rights aren't enough
 
 
 def _cancel(args: str) -> bool:

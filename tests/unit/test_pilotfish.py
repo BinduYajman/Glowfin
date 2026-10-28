@@ -935,6 +935,8 @@ def test_who_may_lgtm_and_approve() -> None:
     assert "Authors can't" in review.lgtm(rctx(ReviewHub("other")), PR_THREAD, "other", "").message
     gh = ReviewHub()
     assert not review.lgtm(rctx(gh), PR_THREAD, "stranger", "").ok
+    roles(gh, labeller="triage")
+    assert not review.lgtm(rctx(gh), PR_THREAD, "labeller", "").ok  # triage is for issues, not code
     assert not review.approve(rctx(gh), PR_THREAD, "stranger", "").ok
     config = Config()
     config.review.reviewers = ["mentor"]
