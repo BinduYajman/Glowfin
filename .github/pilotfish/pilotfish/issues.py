@@ -194,6 +194,11 @@ def reopen(ctx: Context, thread: dict[str, Any], actor: str, args: str) -> Outco
     if actor.lower() != _author(thread).lower() and not ctx.can_triage(actor):
         return fail("Only the author or a maintainer can reopen this.")
     ctx.gh.patch(f"{ctx.gh.base}/issues/{thread['number']}", {"state": "open"})
+    if "duplicate" in _labels(thread):  # it isn't one any more
+        try:
+            ctx.gh.delete(label_path(ctx.gh.base, int(thread["number"]), "duplicate"))
+        except GitHubError:
+            pass
     return Outcome()
 
 
@@ -250,7 +255,8 @@ _HELP = [
     ("/merge", "maintainers", "/lgtm and /approve in one; merges once checks pass"),
     ("/backport 0.2", "maintainers", "Copy a merged fix to the 0.2 release branch"),
     ("/release, /release 0.3.0, /release refresh", "maintainers", "Prepare the release PR"),
-    ("/glowfin where, ask, check", "everyone", "Glowfin's answers from the code"),
+    ("/glowfin where", "everyone", "Where an issue lives in the code, from Glowfin"),
+    ("/glowfin ask, check", "maintainers", "Glowfin's answers and fact checks from the code"),
     ("/help", "everyone", "This list"),
 ]
 

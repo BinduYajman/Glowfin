@@ -349,7 +349,7 @@ def hold(ctx: Context, thread: dict[str, Any], actor: str, args: str) -> Outcome
         if state.hold is None:
             return fail("It isn't on hold.")
         state.hold = None
-        return _after(ctx, pr, state, "Released.")
+        return _after(ctx, pr, state, "No longer on hold.")
     state.hold = Mark(actor)
     save(ctx, pr, state)
     return Outcome(message="On hold: I won't merge it until someone comments `/unhold`.")

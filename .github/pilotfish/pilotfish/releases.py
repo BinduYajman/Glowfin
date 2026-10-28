@@ -222,8 +222,9 @@ def prepare(ctx: Context, old: Version, new: Version, fragments: list[Fragment])
         newline="\n",
     )
     _copy_changelog_to_website(ctx.root)
-    for fragment in fragments:
-        fragment.path.unlink()
+    if new.final:  # a release candidate keeps them: the final release lists them again
+        for fragment in fragments:
+            fragment.path.unlink()
     return section
 
 
@@ -428,6 +429,9 @@ def announce(ctx: Context, tag: str) -> list[int]:
         {int(n) for n in re.findall(rf"{re.escape(ctx.repo_url)}/(?:issues|pull)/(\d+)", section)}
     )
     marker = f"<!-- pilotfish:released {tag} -->"
+    install = (
+        "pip install -U glowfin" if Version.parse(version).final else "pip install -U --pre glowfin"
+    )
     done = []
     for number in numbers:
         if any(ctx.mine(c) and marker in str(c.get("body") or "") for c in ctx.comments(number)):
@@ -435,7 +439,7 @@ def announce(ctx: Context, tag: str) -> list[int]:
         ctx.comment(
             number,
             f"{marker}\nReleased in [{tag}]({ctx.repo_url}/releases/tag/{tag}). "
-            "Update with `pip install -U glowfin`.",
+            f"Update with `{install}`.",
         )
         done.append(number)
     return done

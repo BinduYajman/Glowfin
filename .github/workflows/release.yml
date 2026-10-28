@@ -71,4 +71,5 @@ jobs:
         with:
           body_path: ${{ runner.temp }}/notes.md
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, 'rc') }}
           files: dist/*

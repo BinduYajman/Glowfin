@@ -31,6 +31,11 @@ changed, deprecated or removed entry raises the minor version (the major version
 breaking ones), and fixed and security entries alone raise the patch version. A maintainer can
 choose another version, for example to make a release candidate.
 
+A release candidate leaves the entries in `changelog.d/`: once it's out, the release pull request
+prepares the final version with the same entries (and any added since), so the final release
+notes list everything. Comment `/release 0.3.0rc2` on it for another candidate instead. GitHub
+marks candidates as pre-releases.
+
 ## How a release happens
 
 1. **Every pull request with a user-facing change adds a changelog entry**, one small file in

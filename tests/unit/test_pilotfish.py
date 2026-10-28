@@ -271,6 +271,12 @@ def test_authors_close_and_reopen_their_own_issues() -> None:
         {"state": "closed", "state_reason": "not_planned"}
     ]
     assert not issues.reopen(make_ctx(gh), issue(), "stranger", "").ok
+    duplicate = issue(state="closed", labels=[{"name": "duplicate"}])
+    assert issues.reopen(make_ctx(gh), duplicate, "reporter", "").ok
+    assert [c[:2] for c in gh.calls[-2:]] == [
+        ("PATCH", f"{BASE}/issues/7"),
+        ("DELETE", f"{BASE}/issues/7/labels/duplicate"),
+    ]
 
 
 def test_duplicates_are_closed_with_a_pointer() -> None:
@@ -648,6 +654,25 @@ def test_with_nothing_to_release_the_pull_request_is_closed(checkout: Path) -> N
     assert gh.sent("PATCH", f"{BASE}/pulls/50") == [{"state": "closed"}]
 
 
+def test_a_release_candidate_keeps_the_entries_for_the_final_release(checkout: Path) -> None:
+    origin = checkout.parent / "origin.git"
+    entries = lambda: git(origin, "ls-tree", "--name-only", "pilotfish/release", "changelog.d/")  # noqa: E731
+    releases.sync_release_pr(
+        make_ctx(release_gh(), root=checkout), version=Version.parse("0.3.0rc1")
+    )
+    assert "changelog.d/12.fixed.md" in entries()
+    # The candidate is released, so main holds it; the final release comes next.
+    git(checkout, "fetch", "--quiet", "origin")
+    git(checkout, "checkout", "--quiet", "-B", "main", "origin/pilotfish/release")
+    git(checkout, "push", "--quiet", "--force", "origin", "HEAD:main")
+    pr, said = releases.sync_release_pr(make_ctx(release_gh(), root=checkout))
+    assert said == "Opened release pull request #50 for 0.3.0."
+    changelog = git(origin, "show", "pilotfish/release:CHANGELOG.md")
+    assert "## [0.3.0]\n\n### Fixed\n\n- Fixed the thing." in changelog
+    assert "## [0.3.0rc1]" in changelog
+    assert entries() == "changelog.d/README.md"
+
+
 def merged_release(version: str = "0.2.2") -> dict[str, Any]:
     return {
         "number": 50,
@@ -710,6 +735,28 @@ def test_released_issues_hear_about_it_once() -> None:
         {"user": {"login": BOT}, "body": "<!-- pilotfish:released v0.2.2 -->\nReleased"}
     ])  # fmt: skip
     assert releases.announce(make_ctx(gh), "v0.2.2") == []
+
+
+def test_pre_releases_say_how_to_install_them() -> None:
+    import base64
+
+    gh = FakeGitHub()
+    text = releases.add_to_changelog(
+        CHANGELOG,
+        "0.2.1",
+        "0.3.0rc1",
+        "### Fixed\n\n- A. ([#12](https://github.com/o/r/issues/12))",
+        "U",
+    )
+    gh.on(
+        "GET",
+        f"{BASE}/contents/CHANGELOG.md",
+        {"content": base64.b64encode(text.encode()).decode()},
+    )
+    assert releases.announce(make_ctx(gh), "v0.3.0rc1") == [12]
+    assert (
+        "`pip install -U --pre glowfin`" in gh.sent("POST", f"{BASE}/issues/12/comments")[0]["body"]
+    )
 
 
 def test_backport_cherry_picks_onto_the_release_line(checkout: Path) -> None:
