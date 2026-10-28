@@ -106,8 +106,8 @@ the real record in its own review comment, so adding a label by hand changes not
 
 - **Quiet claims** get the reminder, and later the unassignment, described above.
 - **Issues labelled `needs-info`** are closed after 14 days without an answer from their author;
-  the label comes off as soon as the author comments, and anyone can ask for a closed issue to be
-  reopened.
+  the label comes off as soon as the author comments, and an answer after the issue closed
+  reopens it.
 - **The maintainer dashboard**, an issue Pilotfish keeps up to date, lists the issues and pull
   requests waiting on a maintainer for 2 days or more, the claimed issues and their state, the
   next release and open backports.

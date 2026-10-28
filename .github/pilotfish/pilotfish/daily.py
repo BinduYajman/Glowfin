@@ -146,7 +146,7 @@ def close_needs_info(ctx: Context) -> list[str]:
         ctx.comment(
             int(issue["number"]),
             f"Closing this, since we haven't heard back for {after.days} days. If you can add "
-            "the details, please comment and it will be reopened.",
+            "the details, comment here and it will reopen.",
         )
         ctx.gh.patch(
             f"{ctx.gh.base}/issues/{issue['number']}",

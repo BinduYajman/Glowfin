@@ -317,6 +317,10 @@ def test_bots_and_plain_comments_are_ignored_and_authors_clear_needs_info() -> N
     labels = [{"name": "needs-info"}]
     on_comment(make_ctx(gh), comment_event("Here are the logs", login="reporter", labels=labels))
     assert [c[:2] for c in gh.calls] == [("DELETE", f"{BASE}/issues/7/labels/needs-info")]
+    gh = FakeGitHub()  # closed for want of an answer: the answer reopens it
+    event = comment_event("Logs attached", login="reporter", labels=labels, state="closed")
+    on_comment(make_ctx(gh), event)
+    assert gh.sent("PATCH", f"{BASE}/issues/7") == [{"state": "open"}]
 
 
 # --- the pull request check ------------------------------------------------------------------------

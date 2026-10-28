@@ -67,6 +67,9 @@ def on_comment(ctx: Context, event: dict[str, Any]) -> int:
             ctx.gh.delete(label_path(ctx.gh.base, number, needs_info))
         except GitHubError:
             pass
+        if thread.get("state") == "closed" and "pull_request" not in thread:
+            # closed for want of an answer, which has now come
+            ctx.gh.patch(f"{ctx.gh.base}/issues/{number}", {"state": "open"})
     commands = parse_commands(body)[:10]
     if not commands:
         return 0
