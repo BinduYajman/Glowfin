@@ -28,8 +28,9 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
+  # Actions are pinned to commit SHAs (with the version in a comment); Dependabot moves both.
   - package-ecosystem: github-actions
-    directory: /
+    directories: ["/", "/bot"]
     schedule:
       interval: monthly
     groups:

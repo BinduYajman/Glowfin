@@ -148,7 +148,7 @@ runs:
 
     - name: Restore the index, models and verdict cache
       if: inputs.llm == 'true'
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.glowfin
@@ -242,7 +242,7 @@ runs:
 
     - name: Upload to code scanning
       if: inputs.sarif == 'true'
-      uses: github/codeql-action/upload-sarif@v4
+      uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
       with:
         sarif_file: ${{ steps.drift.outputs.sarif }}
         category: glowfin-drift

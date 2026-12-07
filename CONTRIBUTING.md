@@ -95,6 +95,10 @@ cd frontend && npm run lint && npm run typecheck && npm run build
 
 `pre-commit run --all-files` runs the backend checks plus prettier and commitlint.
 
+Workflows pin every action to a commit SHA, with its version in a comment
+(`uses: actions/checkout@<sha> # v7.0.1`), so a moved tag can't change what runs. Dependabot
+updates both each month. Pin any action you add the same way.
+
 ## Documentation
 
 The documentation is part of the website in `website/` (Astro + Starlight), one Markdown file per
