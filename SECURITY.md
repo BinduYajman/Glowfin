@@ -26,6 +26,23 @@ You can expect an acknowledgement within 3 working days and an initial assessmen
 a fix is released, the advisory is published with credit to the reporter unless you prefer to
 stay anonymous.
 
+## Verifying a release
+
+Every release is built and published by the `Release` workflow, never from a laptop. Each wheel
+and source archive comes with a signed attestation saying which workflow built it from which
+commit:
+
+- **On PyPI**, each file's page shows its provenance (PEP 740 attestations from Trusted
+  Publishing).
+- **Anywhere**, check a downloaded file with the GitHub CLI:
+
+  ```bash
+  pip download glowfin --no-deps -d glowfin-dist
+  gh attestation verify glowfin-dist/glowfin-*.whl -R glowfin-dev/Glowfin
+  ```
+
+Releases from before 0.3.0 have no attestations.
+
 ## Glowfin's threat model
 
 - **The server is for its owner.** `glowfin serve` binds to `127.0.0.1` by default. It accepts

@@ -47,7 +47,7 @@ marks candidates as pre-releases.
 3. **A maintainer merges it** when the release is due. Pilotfish tags the merge commit `vX.Y.Z`.
 4. **The `Release` workflow** checks that the tag matches the version in `pyproject.toml`, builds
    the web app into the package, publishes it to PyPI with Trusted Publishing (no API token is
-   stored anywhere), and makes the GitHub release, whose notes start with the changelog section.
+   stored anywhere) and signed build attestations, and makes the GitHub release, whose notes start with the changelog section.
 5. **Pilotfish comments "Released in vX.Y.Z"** on every issue and pull request the release lists.
 
 Maintainers steer the release pull request with comments on it:

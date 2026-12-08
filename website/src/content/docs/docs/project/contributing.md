@@ -224,7 +224,7 @@ Pilotfish keeps a pull request named `chore(release): X.Y.Z` open whenever chang
 waiting, and rebuilds it each time something lands on `main`: the next version (from the entries'
 types), the version in every file that holds it, and the entries moved into `CHANGELOG.md`.
 Merging it tags `vX.Y.Z`; the `Release` workflow then publishes to PyPI with Trusted Publishing
-and makes the GitHub release, and Pilotfish comments "Released in" on every issue and pull
+and signed attestations, and makes the GitHub release, and Pilotfish comments "Released in" on every issue and pull
 request it lists.
 
 - `/release 0.3.0` on that pull request picks another version; `/release refresh` rebuilds it.
