@@ -3,7 +3,8 @@
 Thanks for your interest in improving Glowfin! This guide covers local setup, the commit
 convention, and how to get a pull request merged.
 
-By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). How the project
+is run, and how contributors become reviewers and maintainers, is in [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Before you start
 

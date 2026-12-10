@@ -170,6 +170,8 @@ development setup, the checks CI runs and the commit convention. Please follow t
 [Code of Conduct](https://github.com/glowfin-dev/Glowfin/blob/main/CODE_OF_CONDUCT.md), and report
 security problems privately as
 [SECURITY.md](https://github.com/glowfin-dev/Glowfin/blob/main/SECURITY.md) describes.
+[GOVERNANCE.md](https://github.com/glowfin-dev/Glowfin/blob/main/GOVERNANCE.md) says how the
+project is run and how contributors become reviewers and maintainers.
 
 ## License
 

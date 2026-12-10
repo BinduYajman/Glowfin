@@ -257,6 +257,7 @@ _DOC_LINKS = {
     "docs/ARCHITECTURE.md": "/docs/project/architecture/",
     "CONTRIBUTING.md": "/docs/project/contributing/",
     "SECURITY.md": "/docs/project/security/",
+    "GOVERNANCE.md": "/docs/project/governance/",
     "CHANGELOG.md": "/docs/project/changelog/",
 }
 
@@ -292,6 +293,7 @@ COPIES = {
     "project/changelog.md": ("CHANGELOG.md", "Changelog", "Every change to Glowfin, release by release.", 90),
     "project/security.md": ("SECURITY.md", "Security policy", "Supported versions, how to report a vulnerability, and the threat model.", 80),
     "project/contributing.md": ("CONTRIBUTING.md", "Contributing", "Set up a development checkout, the quality gates, and how changes are reviewed.", 10),
+    "project/governance.md": ("GOVERNANCE.md", "Governance", "Who decides what, how decisions are made, and how contributors become reviewers and maintainers.", 12),
 }  # fmt: skip
 
 
