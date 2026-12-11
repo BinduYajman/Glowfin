@@ -508,6 +508,19 @@ def test_held_ci_blocks_the_merge_and_says_to_test() -> None:
 # --- releases ----------------------------------------------------------------------------------------
 
 
+def test_the_citation_file_follows_the_release(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text('version = "0.2.1"\n', encoding="utf-8")
+    citation = tmp_path / "CITATION.cff"
+    citation.write_text(
+        'cff-version: 1.2.0\nversion: "0.2.1"\ndate-released: "2026-12-11"\n', encoding="utf-8"
+    )
+    releases.set_version(tmp_path, "0.2.1", "0.3.0")
+    releases.set_release_date(tmp_path, "2026-12-20")
+    assert citation.read_text(encoding="utf-8") == (
+        'cff-version: 1.2.0\nversion: "0.3.0"\ndate-released: "2026-12-20"\n'
+    )
+
+
 def test_versions_parse_and_order() -> None:
     assert Version.parse("0.3.0rc1") < Version.parse("0.3.0") < Version.parse("v0.10.0")
     assert str(Version.parse("1.2.3rc4")) == "1.2.3rc4"

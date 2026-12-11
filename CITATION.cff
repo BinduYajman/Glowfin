@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use Glowfin in your work, please cite it as below."
+type: software
+title: Glowfin
+abstract: >-
+  A local-first engine that answers questions about any codebase with verified file:line
+  citations, and flags documentation that has drifted from the code.
+authors:
+  - given-names: Sumanth
+    family-names: D
+    alias: sumanthd032
+repository-code: "https://github.com/glowfin-dev/Glowfin"
+url: "https://glowfin-dev.github.io/Glowfin/"
+license: MIT
+keywords:
+  - code search
+  - retrieval-augmented generation
+  - tree-sitter
+  - documentation drift
+  - developer tools
+version: "0.2.1"
+date-released: "2026-12-10"

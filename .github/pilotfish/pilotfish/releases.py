@@ -25,6 +25,7 @@ import importlib.util
 import re
 import subprocess
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +59,7 @@ VERSION_SPOTS = (
     ("src/glowfin/__init__.py", r'(?m)^(__version__ = "){old}(")'),
     ("uv.lock", r'(name = "glowfin"\nversion = "){old}(")'),
     (".github/ISSUE_TEMPLATE/bug_report.yml", r'(placeholder: "){old}(")'),
+    ("CITATION.cff", r'(?m)^(version: "){old}(")'),
 )
 
 
@@ -185,6 +187,17 @@ def set_version(root: Path, old: str, new: str) -> None:
         path.write_text(updated, encoding="utf-8", newline="\n")
 
 
+def set_release_date(root: Path, day: str) -> None:
+    """Date the citation file's release (the day the release pull request was last built)."""
+    path = root / "CITATION.cff"
+    if path.exists():
+        text = path.read_text(encoding="utf-8")
+        pattern = r'(?m)^(date-released: ")\d{4}-\d{2}-\d{2}(")'
+        path.write_text(
+            re.sub(pattern, rf"\g<1>{day}\g<2>", text, count=1), encoding="utf-8", newline="\n"
+        )
+
+
 def read_version(root: Path) -> Version:
     text = (root / VERSION_SPOTS[0][0]).read_text(encoding="utf-8")
     match = re.search(r'(?m)^version = "([^"]+)"', text)
@@ -213,6 +226,7 @@ def prepare(ctx: Context, old: Version, new: Version, fragments: list[Fragment])
     settings = ctx.config.releases
     section = render_section(fragments, f"{ctx.repo_url}/issues")
     set_version(ctx.root, str(old), str(new))
+    set_release_date(ctx.root, datetime.now(UTC).date().isoformat())
     changelog = ctx.root / settings.changelog
     changelog.write_text(
         add_to_changelog(
