@@ -164,7 +164,8 @@ files and indexes keep working, and the `repolens` command still runs for now. S
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome.
+Bug reports, ideas and pull requests are welcome; questions go to
+[Discussions](https://github.com/glowfin-dev/Glowfin/discussions).
 [CONTRIBUTING.md](https://github.com/glowfin-dev/Glowfin/blob/main/CONTRIBUTING.md) covers the
 development setup, the checks CI runs and the commit convention. Please follow the
 [Code of Conduct](https://github.com/glowfin-dev/Glowfin/blob/main/CODE_OF_CONDUCT.md), and report

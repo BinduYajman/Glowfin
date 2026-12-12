@@ -16,6 +16,9 @@ is run, and how contributors become reviewers and maintainers, is in [GOVERNANCE
 
 ## Before you start
 
+- **Questions and early ideas:** ask in
+  [Discussions](https://github.com/glowfin-dev/Glowfin/discussions). Issues are for bugs and
+  work that's ready to be picked up.
 - **Bugs and feature ideas:** open an [issue](https://github.com/glowfin-dev/Glowfin/issues/new/choose)
   using one of the templates. For anything larger than a small fix, please agree on the approach
   in an issue before writing the code. It saves everyone a rewrite.
