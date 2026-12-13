@@ -189,8 +189,12 @@ Pilotfish squash-merges a pull request once it has:
 3. no **`/hold`**, and every check passing.
 
 One of each is enough. A maintainer reviewing someone else's pull request can comment `/merge`,
-which gives both at once; `/test` and `/merge` in one comment run CI and merge when it passes. The **Pilotfish / review** status on the pull request shows what's
-still missing.
+which gives both at once; `/test` and `/merge` in one comment run CI and merge when it passes.
+The **Pilotfish / review** status on the pull request shows what's still missing.
+
+`main` is protected: changes reach it only through pull requests, merged as one squashed commit,
+and only when CI and the Pilotfish / review status have passed. Release tags (`v*`) can only be
+made by Pilotfish and the organisation's owners, since a tag publishes to PyPI.
 
 ## Pull request checklist
 
