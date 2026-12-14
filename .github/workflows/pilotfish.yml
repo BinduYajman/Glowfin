@@ -33,13 +33,10 @@ on:
         options: [daily, release]
         default: daily
 
+# Read-only by default; each job asks for what it needs. With the Pilotfish App the jobs act
+# with its token instead, and these permissions only matter for the github-actions fallback.
 permissions:
-  contents: write # push release and backport branches, tag releases
-  issues: write
-  pull-requests: write
-  actions: write # rerun failed jobs, start the release workflow
-  checks: read
-  statuses: write # the "Pilotfish / review" status
+  contents: read
 
 env:
   HAS_APP: ${{ secrets.PILOTFISH_CLIENT_ID != '' }}
@@ -54,6 +51,12 @@ jobs:
       && github.event.pull_request.user.type != 'Bot'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write # merge a reviewed pull request
+      issues: write # labels and comments
+      pull-requests: write
+      checks: read
+      statuses: write # the "Pilotfish / review" status
     concurrency:
       group: pilotfish-pr-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -98,6 +101,13 @@ jobs:
       || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
       || github.event_name == 'schedule'
       || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write # push release and backport branches, tag releases, merge
+      issues: write
+      pull-requests: write
+      actions: write # rerun failed jobs, approve held runs, start the release workflow
+      checks: read
+      statuses: write # the "Pilotfish / review" status
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Pushes to one branch rebuild its release pull request: only the latest needs to finish.
@@ -139,6 +149,10 @@ jobs:
       || (github.event_name == 'issues' && github.event.action == 'assigned')
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write # answers on issues
+      pull-requests: write # and on pull requests
     steps:
       - name: Get the Pilotfish token
         id: app
