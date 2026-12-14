@@ -6,7 +6,7 @@ The landing page and the documentation, built with [Astro](https://astro.build) 
 
 ## Work on it
 
-Node 22.22 or later:
+Node 22.23.4 or later:
 
 ```sh
 cd website

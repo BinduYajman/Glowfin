@@ -64,7 +64,7 @@ Comment `/help` for every command. The main ones:
 
 Glowfin is a monorepo: the Python package (`src/glowfin/`), the React web app (`frontend/`) and
 the website with the documentation (`website/`). You need [uv](https://docs.astral.sh/uv/), and
-Node.js 22.22 or later for the web app and the website.
+Node.js 22.23.4 or later for the web app and the website.
 
 ```bash
 # 1. Clone and enter the repo
