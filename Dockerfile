@@ -4,7 +4,7 @@
 #   3. runtime  : slim image with only the installed wheel + its deps
 
 # --- Stage 1: build the React frontend -------------------------------------
-FROM node:22-slim AS frontend
+FROM node:22-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS frontend
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci
@@ -12,7 +12,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # --- Stage 2: build the Python wheel ---------------------------------------
-FROM python:3.12-slim AS builder
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS builder
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
 WORKDIR /app
 COPY . .
@@ -21,7 +21,7 @@ COPY --from=frontend /app/frontend/dist ./src/glowfin/static
 RUN uv build --wheel --out-dir /dist
 
 # --- Stage 3: slim runtime image -------------------------------------------
-FROM python:3.12-slim AS runtime
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
 RUN useradd --create-home --uid 1000 app
 WORKDIR /home/app
 

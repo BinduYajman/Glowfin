@@ -1,8 +1,8 @@
 version: 2
 
-# Minor and patch updates arrive as one grouped PR per ecosystem. Major versions (and the
-# Python/Node base images in the Dockerfile) are upgraded deliberately, since they usually
-# need code or config changes alongside the bump.
+# Minor and patch updates arrive as one grouped PR per ecosystem. Major versions (and new
+# Python/Node versions for the Dockerfile's base images) are upgraded deliberately, since they
+# usually need code or config changes alongside the bump.
 updates:
   - package-ecosystem: uv
     directory: /
@@ -36,3 +36,16 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  # The Dockerfile's base images are pinned by digest: this refreshes the digests (security
+  # fixes in the same Python and Node versions) without moving to new versions.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      base-images:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
