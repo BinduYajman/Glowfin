@@ -1,16 +1,22 @@
 version: 2
 
-# Minor and patch updates arrive as one grouped PR per ecosystem. Major versions (and new
-# Python/Node versions for the Dockerfile's base images) are upgraded deliberately, since they
-# usually need code or config changes alongside the bump.
+# Each folder gets at most two Dependabot pull requests at a time: one with its security fixes
+# and, once a month, one with its routine minor and patch updates. A fix that needs a new major
+# version comes on its own, since it usually needs code or config changes alongside the bump;
+# routine major upgrades (and new Python/Node versions for the Dockerfile's base images) are made
+# deliberately, by hand.
 updates:
   - package-ecosystem: uv
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 3
     groups:
+      python-security:
+        applies-to: security-updates
+        update-types: ["minor", "patch"]
       python-minor-and-patch:
+        applies-to: version-updates
         update-types: ["minor", "patch"]
     ignore:
       - dependency-name: "*"
@@ -19,10 +25,30 @@ updates:
   - package-ecosystem: npm
     directory: /frontend
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 3
     groups:
+      frontend-security:
+        applies-to: security-updates
+        update-types: ["minor", "patch"]
       frontend-minor-and-patch:
+        applies-to: version-updates
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /website
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      website-security:
+        applies-to: security-updates
+        update-types: ["minor", "patch"]
+      website-minor-and-patch:
+        applies-to: version-updates
         update-types: ["minor", "patch"]
     ignore:
       - dependency-name: "*"
