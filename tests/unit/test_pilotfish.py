@@ -1039,6 +1039,25 @@ def test_lgtm_and_approve_together_merge_the_reviewed_commit() -> None:
     assert gh.status()["state"] == "success"
 
 
+def test_a_merge_that_races_another_is_tried_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(review, "_MERGE_RETRY_SECONDS", 0)
+    gh = ReviewHub()
+    tries: list[Any] = []
+
+    def merge(body: Any, params: Any) -> Any:
+        tries.append(body)
+        if len(tries) == 1:
+            raise GitHubError(405, "Base branch was modified. Review and try the merge again.")
+        return {"merged": True}
+
+    gh.on("PUT", f"{BASE}/pulls/40/merge", merge)
+    assert review.lgtm(rctx(gh), PR_THREAD, "other", "").ok
+    assert review.approve(rctx(gh), PR_THREAD, "maint", "").message == "Merged."
+    assert len(tries) == 2
+    gh.on("PUT", f"{BASE}/pulls/40/merge", GitHubError(405, "Pull Request is not mergeable"))
+    assert "not mergeable" in review.try_merge(rctx(gh), 40)
+
+
 def test_who_may_lgtm_and_approve() -> None:
     assert "Authors can't" in review.lgtm(rctx(ReviewHub("other")), PR_THREAD, "other", "").message
     gh = ReviewHub()

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -207,6 +208,10 @@ def blockers(
     return found
 
 
+_MERGE_ATTEMPTS = 3
+_MERGE_RETRY_SECONDS = 5.0
+
+
 def try_merge(ctx: Context, number: int, ignore: frozenset[str] = frozenset()) -> str:
     """Merge the pull request if nothing stops it; returns what happened, or what's missing."""
     pr = dict(ctx.gh.get(f"{ctx.gh.base}/pulls/{number}"))
@@ -219,21 +224,27 @@ def try_merge(ctx: Context, number: int, ignore: frozenset[str] = frozenset()) -
     if found:
         return "I'll merge it once these are sorted:\n\n" + "\n".join(f"- {b}" for b in found)
     set_status(ctx, str(pr["head"]["sha"]), "")
-    try:
-        ctx.gh.put(
-            f"{ctx.gh.base}/pulls/{number}/merge",
-            {
-                "merge_method": ctx.config.review.merge_method,
-                "sha": pr["head"]["sha"],  # exactly the commit that was reviewed
-                "commit_title": f"{pr['title']} (#{number})",
-            },
-        )
-    except GitHubError as exc:
-        again = dict(ctx.gh.get(f"{ctx.gh.base}/pulls/{number}"))
-        if again.get("merged"):
-            return "It's merged already."
-        return f"GitHub didn't let me merge it: {exc.message}"
-    return "Merged."
+    for attempt in range(_MERGE_ATTEMPTS):
+        try:
+            ctx.gh.put(
+                f"{ctx.gh.base}/pulls/{number}/merge",
+                {
+                    "merge_method": ctx.config.review.merge_method,
+                    "sha": pr["head"]["sha"],  # exactly the commit that was reviewed
+                    "commit_title": f"{pr['title']} (#{number})",
+                },
+            )
+            return "Merged."
+        except GitHubError as exc:
+            again = dict(ctx.gh.get(f"{ctx.gh.base}/pulls/{number}"))
+            if again.get("merged"):
+                return "It's merged already."
+            # Another pull request merged at the same moment; this one is still mergeable.
+            if "base branch was modified" in exc.message.lower() and attempt + 1 < _MERGE_ATTEMPTS:
+                time.sleep(_MERGE_RETRY_SECONDS)
+                continue
+            return f"GitHub didn't let me merge it: {exc.message}"
+    return "GitHub didn't let me merge it."
 
 
 def merge_ready(ctx: Context, numbers: list[int], ignore: frozenset[str] = frozenset()) -> None:
