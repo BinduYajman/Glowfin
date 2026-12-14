@@ -41,6 +41,9 @@ commit:
   gh attestation verify glowfin-dist/glowfin-*.whl -R glowfin-dev/Glowfin
   ```
 
+  Each GitHub release also carries the attestation as `glowfin-<version>.intoto.jsonl`; pass it
+  with `--bundle` to verify without reaching GitHub's attestation store.
+
 Releases from before 0.3.0 have no attestations.
 
 ## Glowfin's threat model
