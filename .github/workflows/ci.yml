@@ -48,11 +48,9 @@ jobs:
       matrix:
         os: [ubuntu-latest]
         python-version: ["3.11", "3.12"]
-        # The platforms the package installs on (macos-latest is Apple Silicon).
+        # The platforms the package installs on; macOS has its own job below.
         include:
           - os: windows-latest
-            python-version: "3.12"
-          - os: macos-latest
             python-version: "3.12"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,6 +59,22 @@ jobs:
           enable-cache: true
       - run: uv sync --locked --extra dev --python ${{ matrix.python-version }}
       # --no-sync: reuse the dev environment installed above (pytest lives in the dev extra).
+      - run: uv run --no-sync pytest tests/unit tests/integration tests/e2e -q
+
+  python-test-macos:
+    name: Python tests (macos-latest, py3.12)
+    # Apple Silicon runners are scarce and often turn jobs away, so macOS runs on main and on
+    # the release pull request rather than on every pull request: a macOS-only problem still
+    # shows up before any release, without holding up every merge.
+    if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'pilotfish/release')
+    runs-on: macos-latest # Apple Silicon
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked --extra dev --python 3.12
       - run: uv run --no-sync pytest tests/unit tests/integration tests/e2e -q
 
   frontend:

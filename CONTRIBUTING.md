@@ -99,6 +99,10 @@ cd frontend && npm run lint && npm run typecheck && npm run build
 
 `pre-commit run --all-files` runs the backend checks plus prettier and commitlint.
 
+CI runs the tests on Linux (Python 3.11 and 3.12) and Windows for every pull request. macOS
+(Apple Silicon) runners are scarce, so the macOS tests run on `main` and on the release pull
+request instead; a macOS-only failure there is fixed before the release.
+
 Workflows pin every action to a commit SHA, with its version in a comment
 (`uses: actions/checkout@<sha> # v7.0.1`), so a moved tag can't change what runs. Dependabot
 updates both each month. Pin any action you add the same way.
