@@ -98,10 +98,17 @@ def assign(ctx: Context, thread: dict[str, Any], actor: str, args: str) -> Outco
     now_held = {a["login"].lower() for a in (result or {}).get("assignees") or []}
     missing = [t for t in targets if t.lower() not in now_held]
     if missing:
-        names = ", ".join(quiet(m) for m in missing)
+        others = [m for m in missing if m.lower() != actor.lower()]
+        if others:  # a maintainer assigning someone who hasn't commented here yet
+            who = ", ".join(f"@{m}" for m in others)
+            return fail(
+                f"GitHub won't assign {who} yet: on a public repository, people outside the "
+                "organisation can only be assigned once they've commented on the issue. "
+                f"{who}, comment `/assign` here to take it."
+            )
         return fail(
-            f"GitHub didn't accept {names} as an assignee. People can be assigned once they "
-            "have commented on the issue."
+            f"GitHub didn't accept {quiet(actor)} as an assignee. People can be assigned once "
+            "they have commented on the issue."
         )
     contributors = [t for t in targets if not ctx.is_maintainer(t)]
     if not contributors:

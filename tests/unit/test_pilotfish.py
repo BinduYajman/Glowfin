@@ -213,6 +213,16 @@ def test_only_maintainers_assign_others_and_they_skip_the_limits() -> None:
     assert outcome.ok and "@bo, this issue is yours" in outcome.message
 
 
+def test_a_refused_assignee_is_asked_to_claim_it_themselves() -> None:
+    gh = FakeGitHub()
+    roles(gh, maint="admin")
+    gh.on("POST", f"{BASE}/issues/7/assignees", {"assignees": []})
+    outcome = issues.assign(make_ctx(gh), issue(), "maint", "@Bo")
+    assert not outcome.ok
+    assert "GitHub won't assign @Bo yet" in outcome.message
+    assert "@Bo, comment `/assign` here" in outcome.message
+
+
 def test_maintainers_taking_an_issue_get_no_speech() -> None:
     gh = FakeGitHub()
     roles(gh, maint="write")

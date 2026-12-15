@@ -23,7 +23,7 @@ Write a command on a line of its own in an issue or pull request comment. Pilotf
 |---|---|---|
 | `/assign` (or `/claim`) | anyone | Take this issue |
 | `/unassign` (or `/unclaim`) | anyone | Give this issue back |
-| `/assign @user`, `/unassign @user` | maintainers | Assign or unassign someone else |
+| `/assign @user`, `/unassign @user` | maintainers | Assign or unassign someone else (GitHub only assigns people outside the organisation once they have commented on the issue) |
 | `/label name`, `/remove-label name` | maintainers | Add or remove labels; separate several with commas |
 | `/close`, `/reopen` | the author, maintainers | Close or reopen; `/close not planned` for an issue that won't be done |
 | `/duplicate #12` | maintainers | Close as a duplicate of #12 |
