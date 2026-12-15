@@ -8,6 +8,7 @@ routers under ``/api`` plus, when present, the built React frontend served as st
 
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -110,13 +111,16 @@ def _mount_frontend(app: FastAPI) -> None:
     if assets.is_dir():
         app.mount("/assets", StaticFiles(directory=assets), name="assets")
     index_file = STATIC_DIR / "index.html"
+    static_root = os.path.realpath(STATIC_DIR)
 
     @app.get("/{full_path:path}")
     async def spa(full_path: str) -> FileResponse:
         # API routes are registered first and win; everything else is the single-page app.
         if full_path.startswith("api/"):
             raise HTTPException(status.HTTP_404_NOT_FOUND)
-        candidate = STATIC_DIR / full_path
-        if full_path and candidate.is_file():
+        # A request path can hold "../" (sent percent-encoded), so serve only files that are
+        # really inside the built app, symlinks resolved.
+        candidate = os.path.realpath(os.path.join(static_root, full_path))
+        if full_path and candidate.startswith(static_root + os.sep) and os.path.isfile(candidate):
             return FileResponse(candidate)
         return FileResponse(index_file)
