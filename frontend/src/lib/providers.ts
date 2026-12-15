@@ -73,11 +73,20 @@ export const PROVIDERS: Provider[] = [
   },
 ];
 
+/** The host name of a URL, or "" when it isn't one. */
+function hostOf(url: string | null | undefined): string {
+  try {
+    return url ? new URL(url).hostname : "";
+  } catch {
+    return "";
+  }
+}
+
 /** Which provider the current settings are. */
 export function providerOf(settings: Settings): Provider {
   const { llm_backend: backend, base_url: baseUrl } = settings.generation;
   if (backend === "openai-compatible") {
-    return baseUrl?.includes("generativelanguage.googleapis.com")
+    return hostOf(baseUrl) === "generativelanguage.googleapis.com"
       ? PROVIDERS[1]
       : PROVIDERS[PROVIDERS.length - 1];
   }
