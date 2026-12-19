@@ -57,6 +57,24 @@ ci_mode = true           # every run behaves as with --ci
 [Confidence](/docs/concepts/drift/#confidence) explains the levels, and
 [Configuration](/docs/reference/configuration/#drift) lists every `[drift]` key.
 
+## Check the files AI coding agents read
+
+Agents such as Claude Code, Codex, Gemini CLI, Copilot, Cursor, Windsurf and Cline read
+instruction files and follow them closely. When one names a command, path or function the code no
+longer has, every agent working on the project is misled. `glowfin drift` checks these files:
+
+- `AGENTS.md` and `GEMINI.md`, and the Claude Code file (CLAUDE.md), in any folder
+- `.github/copilot-instructions.md`
+- `.cursor/rules/*.mdc`
+- `.windsurfrules` and `.clinerules` (a file, or a folder of rule files)
+
+They get the role `agent`, so they are read like current documentation: removed names, commands,
+flags, environment variables, files and changed defaults are found, with the same confidence.
+
+A file that carries a "DO NOT EDIT" marker, because a tool writes it from another source, isn't
+checked. To leave an agent file out, or to dismiss one finding, use `exclude` or
+`[drift.dismissed]` as described under [Suppress findings](#suppress-findings).
+
 ## Save reports in other formats
 
 ```sh

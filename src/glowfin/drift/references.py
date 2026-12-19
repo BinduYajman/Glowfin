@@ -32,7 +32,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
-from glowfin.drift.docset import DocRole, is_doc_path
+from glowfin.drift.docset import CURRENT_ROLES, DocRole, is_doc_path
 from glowfin.drift.mentions import Mention, mentions
 
 if TYPE_CHECKING:
@@ -952,7 +952,7 @@ def _confidence(
         # Read from the environment, without the project's prefix: perhaps a variable of a tool
         # the docs describe rather than the project's own.
         level = "medium"
-    if role != DocRole.CURRENT and level == "high":
+    if role not in CURRENT_ROLES and level == "high":
         level = "medium"
     return level
 
