@@ -65,7 +65,7 @@ longer has, every agent working on the project is misled. `glowfin drift` checks
 
 - `AGENTS.md` and `GEMINI.md`, and the Claude Code file (CLAUDE.md), in any folder
 - `.github/copilot-instructions.md`
-- `.cursor/rules/*.mdc`
+- `.cursor/rules/*.md` and `.cursor/rules/*.mdc`
 - `.windsurfrules` and `.clinerules` (a file, or a folder of rule files)
 
 They get the role `agent`, so they are read like current documentation: removed names, commands,

@@ -314,7 +314,7 @@ def _readers_file(m: Mention, role: DocRole | None, tree: Tree) -> bool:
     doc = m.statement.doc_file
     parts = doc.lower().split("/")
     stem = posixpath.splitext(parts[-1])[0]
-    if role == DocRole.PROCESS or stem in _CONTRIBUTOR_STEMS:
+    if role in {DocRole.PROCESS, DocRole.AGENT} or stem in _CONTRIBUTOR_STEMS:
         return False
     if any(p in _CONTRIBUTOR_DIRS for p in parts[:-1]):
         return False

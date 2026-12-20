@@ -116,8 +116,8 @@ def _inside(parts: tuple[str, ...], *folder: str) -> bool:
 
 def is_agent_file(path: str) -> bool:
     """Instructions for AI coding agents: ``AGENTS.md``, ``CLAUDE.md``, ``GEMINI.md``,
-    ``.github/copilot-instructions.md``, ``.cursor/rules/*.mdc``, ``.windsurfrules`` and
-    ``.clinerules`` (a file, or a folder of rule files)."""
+    ``.github/copilot-instructions.md``, ``.cursor/rules/*.md`` and ``*.mdc``, ``.windsurfrules``
+    and ``.clinerules`` (a file, or a folder of rule files)."""
     pure = PurePosixPath(path)
     if pure.name in _AGENT_FILE_NAMES or path == _COPILOT_INSTRUCTIONS:
         return True
@@ -333,10 +333,6 @@ def classify(
     for d in dirs:
         if d in _FIXTURE_DIRS:
             return DocFile(path, DocRole.FIXTURE, f"{d}/")
-    if agent:  # a tool may write these from one source (rulesync, ruler): that source is the doc
-        if head and _GENERATED_RE.search(_comment_lines(head)):
-            return DocFile(path, DocRole.GENERATED, "generated-file marker")
-        return DocFile(path, DocRole.AGENT, pure.name)
     for i, d in enumerate(dirs):
         if _is_language_dir(pure.parts[: i + 1], d, tree):
             return DocFile(path, DocRole.TRANSLATION, f"{d}/")
@@ -367,6 +363,8 @@ def classify(
     template = next((f"{path}{ext}" for ext in _TEMPLATE_EXTS if f"{path}{ext}" in tree.files), "")
     if template:  # helm-docs README.md.gotmpl, README.md.tmpl, README.md.j2: rendered by a tool
         return DocFile(path, DocRole.GENERATED, f"rendered from {PurePosixPath(template).name}")
+    if agent:  # after the folder rules above: docs/v1.2/AGENTS.md is an old version
+        return DocFile(path, DocRole.AGENT, pure.name)
     if stem.startswith(_PROCESS_STEMS):
         return DocFile(path, DocRole.PROCESS, pure.name)
     return DocFile(path, DocRole.CURRENT)

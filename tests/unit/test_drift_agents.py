@@ -82,6 +82,28 @@ def _stale(run: DriftRun, doc_file: str) -> dict[str, DriftFinding]:
     }
 
 
+@pytest.mark.parametrize(
+    "agent_file",
+    ["GEMINI.md", ".github/copilot-instructions.md", ".cursor/rules/style.mdc", ".windsurfrules"],
+)
+def test_a_well_known_file_named_in_an_agent_file_is_checked(
+    tmp_path: Path, agent_file: str
+) -> None:
+    # In a doc for a project's users, `tox.ini` means the reader's own file and is left
+    # alone. Agent files are about this repository, so it is checked there.
+    _write(tmp_path, "tox.ini", "[tox]\n")
+    _write(tmp_path, "README.md", "# App\n\nCopy your `tox.ini` over.\n")
+    _write(tmp_path, agent_file, "Run the checks listed in `tox.ini`.\n")
+    _git(tmp_path, "init", "-q", ".")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-qm", "one")
+    _git(tmp_path, "rm", "-q", "tox.ini")
+    _git(tmp_path, "commit", "-qm", "two")
+    run = _drift(tmp_path)
+    assert set(_stale(run, agent_file)) == {"tox.ini"}
+    assert _stale(run, "README.md") == {}
+
+
 @pytest.mark.parametrize("agent_file", AGENT_FILES)
 def test_stale_references_are_found_in_every_kind_of_agent_file(
     tmp_path: Path, agent_file: str

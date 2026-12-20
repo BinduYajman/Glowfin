@@ -126,6 +126,7 @@ AGENT_FILES = (
     "packages/api/AGENTS.md",
     ".github/copilot-instructions.md",
     ".cursor/rules/style.mdc",
+    ".cursor/rules/style.md",
     ".cursor/rules/python/testing.mdc",
     ".windsurfrules",
     ".clinerules",
@@ -176,3 +177,23 @@ def test_the_repository_can_still_correct_an_agent_file(tmp_path: Path) -> None:
     (tmp_path / ".glowfin.toml").write_text('[drift]\nexclude = ["AGENTS.md"]\n')
     rules = DocRules.load(tmp_path)
     assert classify("AGENTS.md", rules=rules).role == DocRole.EXCLUDED
+
+
+@pytest.mark.parametrize(
+    ("path", "role"),
+    [
+        ("docs/v1.2/AGENTS.md", DocRole.VERSIONED),
+        ("versioned_docs/version-1.4/CLAUDE.md", DocRole.VERSIONED),
+        ("legacy-docs/.cursor/rules/style.mdc", DocRole.VERSIONED),
+        ("docs/changelog/GEMINI.md", DocRole.HISTORY),
+        ("docs/adr/AGENTS.md", DocRole.DESIGN),
+        ("docs/blog/CLAUDE.md", DocRole.BLOG),
+        ("docs/de/AGENTS.md", DocRole.TRANSLATION),
+    ],
+)
+def test_an_agent_file_in_an_old_or_translated_folder_is_not_checked(
+    path: str, role: DocRole
+) -> None:
+    doc = classify(path, Tree.of(["docs/en/AGENTS.md", path]))
+    assert doc.role == role
+    assert not doc.checked
