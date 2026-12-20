@@ -352,6 +352,10 @@ def classify(
             return DocFile(path, DocRole.HISTORY, f"{d}/")
         if d in _BLOG_DIRS:
             return DocFile(path, DocRole.BLOG, f"{d}/")
+    if agent:  # after the folder rules, before the file-name rules: changelog.mdc is a rule
+        if head and _GENERATED_RE.search(_comment_lines(head)):
+            return DocFile(path, DocRole.GENERATED, "generated-file marker")
+        return DocFile(path, DocRole.AGENT, pure.name)
     if stem.startswith(_LEGAL_STEMS):
         return DocFile(path, DocRole.LEGAL, pure.name)
     if stem.startswith(_HISTORY_STEMS):
@@ -363,8 +367,6 @@ def classify(
     template = next((f"{path}{ext}" for ext in _TEMPLATE_EXTS if f"{path}{ext}" in tree.files), "")
     if template:  # helm-docs README.md.gotmpl, README.md.tmpl, README.md.j2: rendered by a tool
         return DocFile(path, DocRole.GENERATED, f"rendered from {PurePosixPath(template).name}")
-    if agent:  # after the folder rules above: docs/v1.2/AGENTS.md is an old version
-        return DocFile(path, DocRole.AGENT, pure.name)
     if stem.startswith(_PROCESS_STEMS):
         return DocFile(path, DocRole.PROCESS, pure.name)
     return DocFile(path, DocRole.CURRENT)

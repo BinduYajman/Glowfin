@@ -128,6 +128,11 @@ AGENT_FILES = (
     ".cursor/rules/style.mdc",
     ".cursor/rules/style.md",
     ".cursor/rules/python/testing.mdc",
+    ".cursor/rules/changelog.mdc",  # a rule may be named like a changelog or a licence
+    ".cursor/rules/migration.mdc",
+    ".cursor/rules/license.mdc",
+    ".cursor/rules/roadmap.mdc",
+    ".clinerules/news.md",
     ".windsurfrules",
     ".clinerules",
     ".clinerules/01-style.md",
