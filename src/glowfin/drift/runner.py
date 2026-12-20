@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Any
 
 from glowfin.drift.docset import (
     CHECKED_ROLES,
+    CURRENT_ROLES,
     DocFile,
     DocRole,
     DocRules,
@@ -339,7 +340,7 @@ async def check_statements(
             "full history (in GitHub Actions: `fetch-depth: 0`) to find older drift."
         )
     report("values", len(findings), len(statements))
-    current = [s for s in statements if roles.get(s.doc_file, DocRole.CURRENT) == DocRole.CURRENT]
+    current = [s for s in statements if roles.get(s.doc_file, DocRole.CURRENT) in CURRENT_ROLES]
     claims = value_claims(current) + served_port_claims(current, workspace.project)
     index = await asyncio.to_thread(ValueIndex.build, root, workspace.tree, claims)
     for verdict in check_values(claims, index):
@@ -369,7 +370,7 @@ async def check_statements(
                     "sites": verdict.sites,
                     "documented": verdict.claim.value,
                 },
-                doc_role=DocRole.CURRENT.value,
+                doc_role=roles.get(s.doc_file, DocRole.CURRENT).value,
             )
         )
 
