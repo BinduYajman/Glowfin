@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from glowfin.drift.agents import agent_glob_findings
 from glowfin.drift.docset import (
     CHECKED_ROLES,
     CURRENT_ROLES,
@@ -378,6 +379,7 @@ async def check_statements(
         report("links", len(findings), len(statements))
         broken = await asyncio.to_thread(check_links, docs, workspace.tree, workspace.history, root)
         findings += [_link_finding(b, workspace, roles) for b in broken]
+        findings += agent_glob_findings(docs, workspace.tree, roles)
 
     await asyncio.to_thread(attach_fixes, findings, root, workspace.exists)
 

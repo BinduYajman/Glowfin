@@ -69,7 +69,14 @@ longer has, every agent working on the project is misled. `glowfin drift` checks
 - `.windsurfrules` and `.clinerules` (a file, or a folder of rule files)
 
 They get the role `agent`, so they are read like current documentation: removed names, commands,
-flags, environment variables, files and changed defaults are found, with the same confidence.
+flags, environment variables, files and changed defaults are found, with the same confidence. The
+Markdown report lists them first, under **Agent instructions**, and GitHub annotations are titled
+*Stale agent instructions*.
+
+A Cursor rule starts with front matter whose `globs` say which files it applies to. A glob that
+matches no file in the repository is reported as stale at `medium` confidence, because the rule
+never applies. It isn't `high`, so `--ci` doesn't fail on it unless you pass `--fail-on medium`:
+a glob can name files that no commit holds, such as an ignored build folder.
 
 A file that carries a "DO NOT EDIT" marker, because a tool writes it from another source, isn't
 checked. To leave an agent file out, or to dismiss one finding, use `exclude` or
