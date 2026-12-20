@@ -136,7 +136,6 @@ def test_up_to_date_instructions_are_left_alone(tmp_path: Path) -> None:
     assert [f for f in _drift(tmp_path).findings if f.status == "stale"] == []
 
 
-
 def test_globs_are_read_from_the_front_matter_in_every_form() -> None:
     text = """\
 ---
