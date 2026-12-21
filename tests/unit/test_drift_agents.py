@@ -225,3 +225,21 @@ def test_globs_are_only_checked_in_cursor_rule_files(tmp_path: Path) -> None:
     _rule_project(tmp_path, "src/**/*.py", extra=other)
     run = _drift(tmp_path)
     assert [f for f in run.findings if f.subject == "nothing/here/*.zz"] == []
+
+
+def test_a_nested_rule_may_name_files_from_its_own_folder() -> None:
+    tree = Tree.of(["packages/web/src/app.tsx", "README.md"])
+    assert glob_matches_any("src/**/*.tsx", tree, base="packages/web/")  # relative to its folder
+    assert glob_matches_any("packages/web/**", tree, base="packages/web/")  # from the root
+    assert not glob_matches_any("src/**/*.tsx", tree)  # a root rule: nothing at src/
+    assert not glob_matches_any("lib/**", tree, base="packages/web/")
+
+
+def test_a_nested_rule_with_folder_relative_globs_is_left_alone(tmp_path: Path) -> None:
+    _write(tmp_path, "packages/web/src/app.tsx", "export const a = 1;\n")
+    _write(tmp_path, "packages/web/.cursor/rules/ui.mdc", RULE.format(globs="src/**/*.tsx, lib/**"))
+    _git(tmp_path, "init", "-q", ".")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-qm", "one")
+    found = _stale(_drift(tmp_path), "packages/web/.cursor/rules/ui.mdc")
+    assert set(found) == {"lib/**"}

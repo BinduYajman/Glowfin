@@ -249,7 +249,7 @@ class DriftReporter:
     def _render_finding(finding: DriftFinding, *, show_level: bool = False) -> list[str]:
         block = [f"### `{finding.doc_file}:{finding.doc_line}`", "", f"> {finding.claim}", ""]
         if show_level and finding.confidence != "high":  # not under a heading that says so
-            block.append(f"- **Confidence:** {finding.confidence}: please check it.")
+            block.append(f"- **Confidence:** {finding.confidence} (please check)")
         if finding.reason:
             block.append(f"- **Why:** {finding.reason}")
         if finding.suggestion and finding.status == "stale":

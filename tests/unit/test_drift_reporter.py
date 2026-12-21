@@ -272,7 +272,7 @@ def test_agent_instructions_are_listed_first_under_their_own_heading() -> None:
     assert text.index("## Agent instructions (2)") < text.index("## Stale or contradicted")
     agent_section = text[text.index("## Agent instructions") : text.index("## Stale or")]
     assert "`AGENTS.md:5`" in agent_section and "README.md" not in agent_section
-    assert "**Confidence:** medium: please check it." in agent_section
+    assert "**Confidence:** medium (please check)" in agent_section
     assert agent_section.count("**Confidence:**") == 1  # a high one needs no label
     assert "`AGENTS.md:5`" not in text[text.index("## Stale or contradicted") :]
 
@@ -284,3 +284,12 @@ def test_a_report_without_agent_findings_has_no_agent_heading() -> None:
 def test_github_annotations_name_agent_instructions() -> None:
     out = DriftReporter([_agent_finding()], "demo").to_github()
     assert out.startswith("::warning file=AGENTS.md,line=5,title=Stale agent instructions::")
+
+
+def test_agent_instructions_are_listed_most_certain_first() -> None:
+    report = DriftReporter([_agent_finding("medium"), _agent_finding()], "demo")
+    text = report.to_markdown()
+    assert text.index("**Confidence:** medium") > text.index("### `AGENTS.md:5`")
+    first, second = text.split("### `AGENTS.md:5`")[1:3]
+    assert "**Confidence:**" not in first  # the high one comes first, with no label
+    assert "**Confidence:** medium" in second

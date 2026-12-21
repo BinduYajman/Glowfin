@@ -77,6 +77,8 @@ A Cursor rule starts with front matter whose `globs` say which files it applies 
 matches no file in the repository is reported as stale at `medium` confidence, because the rule
 never applies. It isn't `high`, so `--ci` doesn't fail on it unless you pass `--fail-on medium`:
 a glob can name files that no commit holds, such as an ignored build folder.
+For a rule in a subfolder (`packages/web/.cursor/rules/`), a glob that matches
+relative to that folder counts too, because Cursor's own pages disagree on which one it uses.
 
 A file that carries a "DO NOT EDIT" marker, because a tool writes it from another source, isn't
 checked. To leave an agent file out, or to dismiss one finding, use `exclude` or

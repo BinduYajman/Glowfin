@@ -99,10 +99,27 @@ def expand_braces(glob: str) -> list[str]:
     ]
 
 
-def glob_matches_any(glob: str, tree: Tree) -> bool:
-    """Whether some file of the repository matches ``glob``."""
+def glob_matches_any(glob: str, tree: Tree, base: str = "") -> bool:
+    """Whether some file of the repository matches ``glob``.
+
+    ``base`` is the folder a nested rule belongs to (``packages/web/`` for
+    ``packages/web/.cursor/rules/x.mdc``). Cursor's own pages disagree on whether such a rule's
+    globs are relative to that folder or to the repository root, so a glob that matches either
+    way is not stale."""
     patterns = expand_braces(glob)
-    return any(glob_matches(path, pattern) for pattern in patterns for path in tree.files)
+    for path in tree.files:
+        candidates = [path]
+        if base and path.startswith(base):
+            candidates.append(path[len(base) :])
+        if any(glob_matches(c, pattern) for pattern in patterns for c in candidates):
+            return True
+    return False
+
+
+def _rule_base(path: str) -> str:
+    """The folder that holds the ``.cursor`` folder of a rule file: ``""`` at the root."""
+    head, found, _ = path.partition(".cursor/rules/")
+    return head if found else ""
 
 
 def agent_glob_findings(
@@ -118,8 +135,9 @@ def agent_glob_findings(
     for path, text in docs:
         if roles.get(path) != DocRole.AGENT or not path.endswith(".mdc"):
             continue
+        base = _rule_base(path)
         for line, glob in front_matter_globs(text):
-            if glob.startswith("!") or glob_matches_any(glob, tree):
+            if glob.startswith("!") or glob_matches_any(glob, tree, base):
                 continue
             findings.append(
                 DriftFinding(
